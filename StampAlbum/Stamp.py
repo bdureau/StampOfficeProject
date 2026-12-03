@@ -10,11 +10,40 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QGraphicsRectItem, QGraphicsTextItem, QGraphicsItemGroup, QGraphicsPixmapItem
 )
+import math
+
 from PyQt6.QtGui import QPen, QPixmap, QTextCursor, QTextBlockFormat
 from AppLanguage import translator
 # Set up gettext localization
 
 _ = translator('Stamp')   # follows live language changes
+
+# Photos are kept at print resolution only: a full-size scan stored in every stamp
+# (and in every pasted copy) made albums, autosaves and the undo history very heavy.
+PRINT_DPI = 300
+
+
+def print_pixmap(pixmap, box_w_mm, box_h_mm, dpi=PRINT_DPI):
+    """Return the photo reduced to `dpi` at the mount size (box_w_mm x box_h_mm).
+
+    A smaller photo is returned unchanged. The aspect ratio is kept, and the
+    stamp item computes its display scale from the pixmap size, so the stamp
+    looks and prints the same; only the stored data shrinks.
+    """
+    if pixmap is None or pixmap.isNull():
+        return pixmap
+    try:
+        w_mm, h_mm = float(box_w_mm), float(box_h_mm)
+    except (TypeError, ValueError):
+        return pixmap
+    if w_mm <= 0 or h_mm <= 0:
+        return pixmap
+    max_w = max(1, math.ceil(w_mm / 25.4 * dpi))
+    max_h = max(1, math.ceil(h_mm / 25.4 * dpi))
+    if pixmap.width() <= max_w and pixmap.height() <= max_h:
+        return pixmap
+    return pixmap.scaled(max_w, max_h, Qt.AspectRatioMode.KeepAspectRatio,
+                         Qt.TransformationMode.SmoothTransformation)
 
 class Stamp:
     """Helper class providing methods to generate and modify stamp graphic groups."""
@@ -99,7 +128,8 @@ class Stamp:
         stampBox.setData(1, boxWidth)
         stampBox.setData(2, boxHeight)
 
-        # 3. Create image pixmap item
+        # 3. Create image pixmap item (photo kept at print resolution)
+        pixmap = print_pixmap(pixmap, boxWidth, boxHeight)
         pixmapitem = QGraphicsPixmapItem(pixmap)
 
         # Calculate scale factor to fit inside the rect box with padding
@@ -206,6 +236,7 @@ class Stamp:
         stampBox.setData(1, boxWidth)
         stampBox.setData(2, boxHeight)
 
+        pixmap = print_pixmap(pixmap, boxWidth, boxHeight)
         pixmapitem = QGraphicsPixmapItem(pixmap)
 
         #calculate scale
@@ -362,7 +393,8 @@ class RichTextStamp(Stamp):
         stampBox.setData(1, boxWidth)
         stampBox.setData(2, boxHeight)
 
-        # 3. Image pixmap
+        # 3. Image pixmap (photo kept at print resolution)
+        pixmap = print_pixmap(pixmap, boxWidth, boxHeight)
         pixmapitem = QGraphicsPixmapItem(pixmap)
         if pixmapitem.boundingRect().width() > 0 and pixmapitem.boundingRect().height() > 0:
             scale1 = (stampBox.boundingRect().width() - 4.0) / pixmapitem.boundingRect().width()

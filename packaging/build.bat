@@ -20,7 +20,7 @@ python -m pip install --upgrade pip || goto :error
 python -m pip install -r requirements.txt "pyinstaller>=6.0" || goto :error
 
 rem 2. The five executables in dist\StampOffice (shared _internal folder)
-pyinstaller --noconfirm --clean --distpath dist --workpath build packaging\StampOffice.spec || goto :error
+python -m PyInstaller --noconfirm --clean --distpath dist --workpath build packaging\StampOffice.spec || goto :error
 
 rem 3. The installer
 set "ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"

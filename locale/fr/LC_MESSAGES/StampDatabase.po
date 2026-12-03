@@ -252,15 +252,15 @@ msgstr "Quitter"
 
 #: StampDatabase.py:853 StampDatabase.py:916
 msgid "&Edit"
-msgstr "&Editer"
+msgstr "&Édition"
 
 #: StampDatabase.py:855 StampDatabase.py:918
 msgid "&Undo"
-msgstr "Défaire"
+msgstr "&Annuler"
 
 #: StampDatabase.py:859 StampDatabase.py:922
 msgid "&Redo"
-msgstr "Refaire"
+msgstr "&Rétablir"
 
 #: StampDatabase.py:315
 msgid "Select All"
@@ -284,15 +284,15 @@ msgstr "Configuration Application..."
 
 #: StampDatabase.py:869 StampDatabase.py:932
 msgid "&Help"
-msgstr "Aide"
+msgstr "&Aide"
 
 #: StampDatabase.py:871 StampDatabase.py:934
 msgid "User Manual"
-msgstr "Manuel Utilisateur"
+msgstr "Manuel utilisateur"
 
 #: StampDatabase.py:874 StampDatabase.py:937 StampDatabase.py:1617
 msgid "About StampDatabase"
-msgstr "A propos de StampDatabase"
+msgstr "À propos de StampDatabase"
 
 #: StampDatabase.py:942
 msgid "Main Toolbar"
@@ -531,3 +531,63 @@ msgstr "Le nom du pays ne peut pas contenir ces caractères : {chars}"
 
 msgid "'{name}' is reserved and cannot be used as a country name."
 msgstr "« {name} » est réservé et ne peut pas servir de nom de pays."
+
+msgid "New SQLite Database..."
+msgstr "Nouvelle base SQLite…"
+
+msgid "Save the Changes"
+msgstr "Enregistrer les modifications"
+
+msgid "Import a CSV File..."
+msgstr "Importer un fichier CSV…"
+
+msgid "Import an Excel File (.xlsx)..."
+msgstr "Importer un fichier Excel (.xlsx)…"
+
+msgid "Import an Access Database..."
+msgstr "Importer une base Access…"
+
+msgid "Export to CSV..."
+msgstr "Exporter en CSV…"
+
+msgid "Export to Excel (.xlsx)..."
+msgstr "Exporter en Excel (.xlsx)…"
+
+msgid "Database Information..."
+msgstr "Informations sur la base…"
+
+msgid "&Quit"
+msgstr "&Quitter"
+
+msgid "Select &All"
+msgstr "Tout &sélectionner"
+
+msgid "&Tools"
+msgstr "&Outils"
+
+msgid "Mount Boxes (Pochettes)..."
+msgstr "Pochettes…"
+
+msgid "Translate an Excel File..."
+msgstr "Traduire un fichier Excel…"
+
+msgid "&Configuration"
+msgstr "&Configuration"
+
+msgid "Settings..."
+msgstr "Paramètres…"
+
+msgid "Language"
+msgstr "Langue"
+
+msgid "File"
+msgstr "Fichier"
+
+msgid "Edit"
+msgstr "Édition"
+
+msgid "Tools"
+msgstr "Outils"
+
+msgid "Help"
+msgstr "Aide"

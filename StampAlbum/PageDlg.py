@@ -118,7 +118,7 @@ class PageDlg(QDialog):
         # Paper format selector dropdown
         self.paperFormatCombo = QComboBox()
         self.paperFormatCombo.addItem("A4", "A4")
-        self.paperFormatCombo.addItem("Letter", "Letter")
+        self.paperFormatCombo.addItem(_("Letter"), "Letter")
 
         idx_format = self.paperFormatCombo.findData(self.paperFormat)
         if idx_format != -1:

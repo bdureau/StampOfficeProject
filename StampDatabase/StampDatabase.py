@@ -23,7 +23,7 @@ from PyQt6.QtWidgets import (
     QHeaderView, QLineEdit, QMessageBox, QFileDialog, QGroupBox,
     QFormLayout, QTextEdit, QSplitter, QDialog, QToolBar
 )
-from PyQt6.QtGui import QPixmap, QKeySequence, QDesktopServices, QUndoStack, QIcon, QAction
+from PyQt6.QtGui import QPixmap, QKeySequence, QDesktopServices, QUndoStack, QIcon, QAction, QActionGroup
 
 # Modules de support découpés
 from DatabaseAdapter import CountryDatabaseAdapter, test_ms_access_support
@@ -38,6 +38,7 @@ import translateXLSXDatabase
 # Localization setup
 from SDAppPaths import get_locale_dir, get_config_path
 from SDAppLanguage import get_language, translator
+from SuiteIcons import suite_icon, TOOLBAR_SIZE
 
 _ = translator('StampDatabase')   # follows live language changes
 
@@ -314,137 +315,109 @@ class MainWindow(QMainWindow):
         splitter.setSizes([650, 450])
         main_layout.addWidget(splitter)
 
+    def _icon(self, name: str) -> QIcon:
+        """Icon of the StampOffice set (Images/icons)."""
+        return suite_icon(name, self.images_dir)
+
+    def _action(self, text: str, icon: str, slot, shortcut=None) -> QAction:
+        act = QAction(self._icon(icon), text, self)
+        if shortcut is not None:
+            act.setShortcut(QKeySequence(shortcut))
+        act.triggered.connect(slot)
+        return act
+
     def _init_menubar(self):
+        """Menus in the order shared by the suite: File, Edit, Tools, Configuration, Help."""
         menubar = self.menuBar()
 
         # File
         file_menu = menubar.addMenu(_("&File"))
-        self.act_create_db = QAction(_("Create New Empty SQLite DB..."), self)
-        self.act_create_db.setIcon(QIcon(str(self.base_dir / "Images" / "database_add.png")))
-        self.act_create_db.triggered.connect(self.create_new_sqlite_db)
-        file_menu.addAction(self.act_create_db)
-
-        self.act_save_db = QAction(_("Save Changes"), self)
-        self.act_save_db.setIcon(QIcon(str(self.base_dir / "Images" / "save.png")))
-        self.act_save_db.setShortcut(QKeySequence.StandardKey.Save)
-        self.act_save_db.triggered.connect(self.save_changes)
-        file_menu.addAction(self.act_save_db)
-        file_menu.addSeparator()
-
-        self.act_db_info = QAction(_("Current Database Info..."), self)
-        self.act_db_info.triggered.connect(self.open_db_info)
-        file_menu.addAction(self.act_db_info)
-        file_menu.addSeparator()
-
-        self.act_convert_access = QAction(_("Import MS Access DB to SQLite..."), self)
-        self.act_convert_access.triggered.connect(self.import_ms_access_to_sqlite)
-        file_menu.addAction(self.act_convert_access)
-
-        self.act_import_csv = QAction(_("Import CSV..."), self)
-        self.act_import_csv.setIcon(QIcon(str(self.base_dir / "Images" / "import_csv.png")))
-        self.act_import_csv.triggered.connect(self.import_csv)
-        file_menu.addAction(self.act_import_csv)
-
-        self.act_export_csv = QAction(_("Export CSV..."), self)
-        self.act_export_csv.setIcon(QIcon(str(self.base_dir / "Images" / "export_to_csv.png")))
-        self.act_export_csv.triggered.connect(self.export_csv)
-        file_menu.addAction(self.act_export_csv)
-        file_menu.addSeparator()
-
-        self.act_import_xlsx = QAction(_("Import Excel (XLSX)..."), self)
-        self.act_import_xlsx.setIcon(QIcon(str(self.base_dir / "Images" / "import_xlsx.png")))
-        self.act_import_xlsx.triggered.connect(self.import_xlsx)
-        file_menu.addAction(self.act_import_xlsx)
-
-        self.act_export_xlsx = QAction(_("Export Excel (XLSX)..."), self)
-        self.act_export_xlsx.setIcon(QIcon(str(self.base_dir / "Images" / "export_to_xlsx.png")))
-        self.act_export_xlsx.triggered.connect(self.export_xlsx)
-        file_menu.addAction(self.act_export_xlsx)
-        file_menu.addSeparator()
-
-        self.act_exit_app = QAction(_("&Exit"), self)
-        self.act_exit_app.setIcon(QIcon(str(self.base_dir / "Images" / "exit.png")))
-        self.act_exit_app.setShortcut(QKeySequence.StandardKey.Quit)
-        self.act_exit_app.triggered.connect(self.close)
-        file_menu.addAction(self.act_exit_app)
+        self.act_create_db = self._action(_("New SQLite Database..."), "db_new", self.create_new_sqlite_db,
+                                          QKeySequence.StandardKey.New)
+        self.act_save_db = self._action(_("Save the Changes"), "save", self.save_changes, QKeySequence.StandardKey.Save)
+        self.act_import_csv = self._action(_("Import a CSV File..."), "csv_import", self.import_csv)
+        self.act_import_xlsx = self._action(_("Import an Excel File (.xlsx)..."), "xlsx_import", self.import_xlsx)
+        self.act_convert_access = self._action(_("Import an Access Database..."), "db_import_access",
+                                               self.import_ms_access_to_sqlite)
+        self.act_export_csv = self._action(_("Export to CSV..."), "csv_export", self.export_csv)
+        self.act_export_xlsx = self._action(_("Export to Excel (.xlsx)..."), "xlsx_export", self.export_xlsx)
+        self.act_db_info = self._action(_("Database Information..."), "db_info", self.open_db_info)
+        self.act_exit_app = self._action(_("&Quit"), "quit", self.close, "Ctrl+Q")
+        for act in (self.act_create_db, self.act_save_db, None,
+                    self.act_import_csv, self.act_import_xlsx, self.act_convert_access, None,
+                    self.act_export_csv, self.act_export_xlsx, None, self.act_db_info, None, self.act_exit_app):
+            file_menu.addSeparator() if act is None else file_menu.addAction(act)
 
         # Edit
         edit_menu = menubar.addMenu(_("&Edit"))
-        self.act_undo = QAction(_("&Undo"), self)
-        self.act_undo.setIcon(QIcon(str(self.base_dir / "Images" / "undo.png")))
-        self.act_undo.setShortcut(QKeySequence.StandardKey.Undo)
+        self.act_undo = self._action(_("&Undo"), "undo", self.undo_stack.undo, QKeySequence.StandardKey.Undo)
         self.act_undo.setEnabled(self.undo_stack.canUndo())
-        self.act_undo.triggered.connect(self.undo_stack.undo)
         self.undo_stack.canUndoChanged.connect(self.act_undo.setEnabled)
-        edit_menu.addAction(self.act_undo)
-
-        self.act_redo = QAction(_("&Redo"), self)
-        self.act_redo.setIcon(QIcon(str(self.base_dir / "Images" / "redo.png")))
-        self.act_redo.setShortcut(QKeySequence.StandardKey.Redo)
+        self.act_redo = self._action(_("&Redo"), "redo", self.undo_stack.redo, QKeySequence.StandardKey.Redo)
         self.act_redo.setEnabled(self.undo_stack.canRedo())
-        self.act_redo.triggered.connect(self.undo_stack.redo)
         self.undo_stack.canRedoChanged.connect(self.act_redo.setEnabled)
+        self.act_select_all = self._action(_("Select &All"), "select_all", self.table.selectAll,
+                                           QKeySequence.StandardKey.SelectAll)
+        edit_menu.addAction(self.act_undo)
         edit_menu.addAction(self.act_redo)
         edit_menu.addSeparator()
-
-        self.act_select_all = QAction(_("Select All"), self)
-        self.act_select_all.setShortcut(QKeySequence.StandardKey.SelectAll)
-        self.act_select_all.triggered.connect(self.table.selectAll)
         edit_menu.addAction(self.act_select_all)
 
-        # Utilities
-        utilities_menu = menubar.addMenu(_("&Utilities"))
-        self.act_translate_xlsx = QAction(_("Translate XLSX File..."), self)
-        self.act_translate_xlsx.setIcon(QIcon(str(self.base_dir / "Images" / "translate_xlsx.png")))
-        self.act_translate_xlsx.triggered.connect(self.translate_xlsx_catalogue)
-        utilities_menu.addAction(self.act_translate_xlsx)
-        utilities_menu.addSeparator()
-        self.act_pochettes = QAction(_("Mount boxes (pochettes)..."), self)
-        self.act_pochettes.setIcon(QIcon(str(self.base_dir / "Images" / "stamp.png")))
-        self.act_pochettes.triggered.connect(self.open_pochettes)
-        utilities_menu.addAction(self.act_pochettes)
+        # Tools
+        tools_menu = menubar.addMenu(_("&Tools"))
+        self.act_pochettes = self._action(_("Mount Boxes (Pochettes)..."), "mount_boxes", self.open_pochettes)
+        self.act_translate_xlsx = self._action(_("Translate an Excel File..."), "translate", self.translate_xlsx_catalogue)
+        tools_menu.addAction(self.act_pochettes)
+        tools_menu.addAction(self.act_translate_xlsx)
 
-        # Config
-        config_menu = menubar.addMenu(_("&Config"))
-        self.act_config = QAction(_("Setup Application..."), self)
-        self.act_config.setIcon(QIcon(str(self.base_dir / "Images" / "config.png")))
-        self.act_config.triggered.connect(self.open_config)
+        # Configuration
+        config_menu = menubar.addMenu(_("&Configuration"))
+        self.act_config = self._action(_("Settings..."), "settings", self.open_config)
         config_menu.addAction(self.act_config)
+        lang_menu = config_menu.addMenu(self._icon("language"), _("Language"))
+        group = QActionGroup(lang_menu)
+        group.setExclusive(True)
+        for code, label in (("fr", "Français"), ("en", "English")):
+            act = QAction(label, lang_menu, checkable=True)
+            act.setChecked(code == get_language())
+            act.triggered.connect(lambda _checked=False, c=code: self.change_language(c))
+            group.addAction(act)
+            lang_menu.addAction(act)
 
         # Help
         help_menu = menubar.addMenu(_("&Help"))
-        self.act_help = QAction(_("User Manual"), self)
-        self.act_help.setIcon(QIcon(str(self.base_dir / "Images" / "manual.svg.png")))
-        self.act_help.triggered.connect(self.open_manual)
+        self.act_help = self._action(_("User Manual"), "manual", self.open_manual, QKeySequence.StandardKey.HelpContents)
+        self.act_about = self._action(_("About StampDatabase"), "about", self.open_about)
         help_menu.addAction(self.act_help)
-
-        self.act_about = QAction(_("About StampDatabase"), self)
-        self.act_about.setIcon(QIcon(str(self.base_dir / "Images" / "about.png")))
-        self.act_about.triggered.connect(self.open_about)
+        help_menu.addSeparator()
         help_menu.addAction(self.act_about)
 
-    def _init_toolbar(self):
-        toolbar = QToolBar(_("Main Toolbar"))
-        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-        toolbar.setMovable(True)
-        self.addToolBar(toolbar)
+    def _add_toolbar(self, name: str, title: str, actions):
+        bar = QToolBar(title, self)
+        bar.setObjectName(name)
+        bar.setIconSize(TOOLBAR_SIZE)
+        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        for act in actions:
+            bar.addSeparator() if act is None else bar.addAction(act)
+        self.addToolBar(bar)
+        return bar
 
-        toolbar.addAction(self.act_create_db)
-        toolbar.addAction(self.act_save_db)
-        toolbar.addSeparator()
-        toolbar.addAction(self.act_undo)
-        toolbar.addAction(self.act_redo)
-        toolbar.addSeparator()
-        toolbar.addAction(self.act_import_csv)
-        toolbar.addAction(self.act_export_csv)
-        toolbar.addAction(self.act_import_xlsx)
-        toolbar.addAction(self.act_export_xlsx)
-        toolbar.addSeparator()
-        toolbar.addAction(self.act_config)
-        toolbar.addAction(self.act_help)
-        toolbar.addAction(self.act_about)
-        toolbar.addSeparator()
-        toolbar.addAction(self.act_exit_app)
+    def _init_toolbar(self):
+        """One toolbar per menu, as in Stamp Album."""
+        self._add_toolbar("fileToolBar", _("File"), [
+            self.act_create_db, self.act_save_db, None, self.act_import_csv, self.act_import_xlsx, None,
+            self.act_export_csv, self.act_export_xlsx, None, self.act_exit_app])
+        self._add_toolbar("editToolBar", _("Edit"), [self.act_undo, self.act_redo])
+        self._add_toolbar("toolsToolBar", _("Tools"), [self.act_pochettes, self.act_translate_xlsx])
+        self._add_toolbar("helpToolBar", _("Help"), [self.act_config, self.act_help, self.act_about])
+
+    def change_language(self, lang: str):
+        """Language chosen in the Configuration menu: saved, then applied at once."""
+        import SDAppLanguage
+        self.config_manager.save_config(language=lang)
+        if SDAppLanguage.set_language(lang):
+            # after the click: the menu that sent it is rebuilt in the new language
+            QTimer.singleShot(0, self.retranslate_ui)
 
     def import_ms_access_to_sqlite(self):
         if not test_ms_access_support():

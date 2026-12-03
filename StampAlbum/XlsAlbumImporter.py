@@ -21,6 +21,8 @@ import re
 import struct
 from dataclasses import dataclass, field
 
+from ImportMsg import ImportMsg   # warnings translated when displayed
+
 PX_PER_MM = 96.0 / 25.4
 SPRC = 4000.0          # chart sheet anchors are in 1/4000 of the printable area
 
@@ -491,9 +493,9 @@ class XlsAlbumReader:
             h_mm = float(m.group(2).replace(',', '.'))
             # Outdated "Format" text: keep the measured size
             if abs(w_mm - geo_w) > max(4.0, 0.06 * geo_w) or abs(h_mm - geo_h) > max(4.0, 0.06 * geo_h):
-                self.warnings.append(
-                    f"{self._page_name} : « {box.text.text.strip()} » ne correspond pas à la case "
-                    f"dessinée ({geo_w:.0f}x{geo_h:.0f} mm) — taille mesurée utilisée.")
+                self.warnings.append(ImportMsg(
+                    "{page}: \u201c{text}\u201d does not match the box drawn ({w}x{h} mm): the measured size is used.",
+                    page=self._page_name, text=box.text.text.strip(), w=f"{geo_w:.0f}", h=f"{geo_h:.0f}"))
                 w_mm, h_mm = round(geo_w - 1.5), round(geo_h - 1.5)
         else:
             w_mm, h_mm = round(geo_w - 1.5), round(geo_h - 1.5)
@@ -518,7 +520,7 @@ class XlsAlbumReader:
             if pic.blip - 1 < len(self.blips):
                 image = self.blips[pic.blip - 1]
             if not image:
-                self.warnings.append("Image non lisible dans un groupe")
+                self.warnings.append(ImportMsg("Unreadable picture in a group."))
 
         return StampData(desc, nbr, value, w_mm, h_mm, (bx1 + bx2) / 2, (by1 + by2) / 2, image)
 
@@ -633,8 +635,8 @@ class XlsAlbumImporter:
                 n_stamps += 1
 
             if groups and not self._resolve_overlaps(scene, groups, border, placed_labels):
-                reader.warnings.append(f"{pd.name} : page trop chargée, des textes se chevauchent "
-                                       f"(à ajuster à la main).")
+                reader.warnings.append(ImportMsg(
+                    "{page}: the page is too full, some texts overlap (adjust them by hand).", page=pd.name))
 
             for lb, font, x, y, _r in placed_labels:
                 scene.addTextLabel(lb.text, x, y, font, aligns.get(lb.align), lb.kind)

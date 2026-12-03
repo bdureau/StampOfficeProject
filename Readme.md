@@ -44,7 +44,8 @@ Manage personal stamp collections using the catalogue databases.
 - View stamp descriptions, face values, and available photographs.
 - Track ownership status, including owned, missing, wanted, and ordered stamps.
 - Record stamp condition, quantity, purchase price, and personal notes.
-- Generate formatted Excel mancolists (`.xlsx`) for missing or wanted stamps.
+- Generate mancolists of missing or wanted stamps as Excel files (`.xlsx`) or printable PDF files.
+- Show the statistics of a collection: progress against the catalogue, figures, progress by stamp type.
 - Access country catalogues (SQLite or Microsoft Access) without modifying their records.
 - Each stamp of a collection is linked to its catalogue record: variants sharing a number are tracked separately.
 - The collections are kept in the user folder, with an automatic daily backup and Back up / Restore commands.
@@ -118,8 +119,17 @@ StampOfficeProject/
 ```
 
 Shared code is kept identical in the application folders that need it:
-`ErrorHandler.py` (unexpected errors), `ConfigFile.py` (settings format) and
-`PhotoNames.py` (picture file names of the stamps).
+`ErrorHandler.py` (unexpected errors), `ConfigFile.py` (settings format),
+`PhotoNames.py` (picture file names of the stamps) and `SuiteIcons.py` (icons).
+
+### One look for the whole suite
+
+- The five programs share one icon set (`Images/icons`, built by `packaging/icons/make_icons.py`):
+  same 24 px grid and stroke, ink for the object, blue for the action, red only for delete, stop and quit;
+  an action on an object is the object plus a badge (+ create, x delete, pencil edit, gear, i...).
+- The menus follow the same order everywhere: File, Edit, the program's own menus, Configuration
+  (Settings..., Language), Help (User Manual F1, About). Quit (Ctrl+Q) is the last item of the File menu.
+- One toolbar per menu, as in Stamp Album, with 24 px icons; the same shortcuts in every program.
 
 ### Technology stack
 
@@ -238,7 +248,7 @@ The suite uses a master database and country-specific catalogue databases.
 
 The master database (`Databases/master.db`) provides shared reference information, in particular the stamp mount boxes
 (table `StampBox`: name, width, height in mm). The mount boxes are managed in StampDatabase, menu
-*Utilities > Mount boxes (pochettes)…*; `master.db` is created there if it does not exist.
+*Tools > Mount Boxes (Pochettes)…*; `master.db` is created there if it does not exist.
 
 ### Country databases
 

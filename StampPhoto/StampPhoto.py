@@ -57,10 +57,12 @@ from PyQt6.QtWidgets import (
     QProgressBar, QStatusBar, QToolBar, QListWidget, QListWidgetItem, QLineEdit,
     QSplitter, QAbstractItemView, QGroupBox, QFormLayout
 )
-from PyQt6.QtGui import QAction, QActionGroup, QPixmap, QIcon, QCloseEvent, QImageReader, QDesktopServices, QIntValidator
+from PyQt6.QtGui import (QAction, QActionGroup, QPixmap, QIcon, QCloseEvent, QImageReader, QDesktopServices,
+                         QIntValidator, QKeySequence)
 from PyQt6.QtCore import Qt, QLibraryInfo, QLocale, QTranslator, QUrl, QItemSelectionModel
 
 from SPAbout import SPAboutDlg
+from SuiteIcons import suite_icon, TOOLBAR_SIZE
 from SPConfig import SPConfigDialog
 
 from SPAppIcon import embedded_app_icon
@@ -108,12 +110,6 @@ def get_config_path() -> Path:
 
 
 IMAGES_DIR = get_images_dir()
-
-
-def get_image_icon(filename: str) -> QIcon:
-    """QIcon of a file of the Images folder, or an empty QIcon if it is missing."""
-    icon_path = find_resource("Images", filename)
-    return QIcon(str(icon_path)) if icon_path is not None else QIcon()
 
 
 def get_app_icon() -> QIcon:
@@ -410,81 +406,63 @@ class StampPhotoApp(QMainWindow):
         """Initialize widgets, layouts, menus, and separate toolbars."""
         self.setMinimumSize(880, 680)
 
-        # ------------------------------------------------------------------ Top menu bar
+        # ------------------------------------------------------------------ Menus and toolbars
+        # Same order as every application of the suite: File, Conversion, Configuration, Help,
+        # and one toolbar per menu, as in Stamp Album (texts: retranslate_ui).
+        def action(icon, slot, shortcut=None):
+            act = QAction(suite_icon(icon, IMAGES_DIR), "", self)
+            if shortcut is not None:
+                act.setShortcut(QKeySequence(shortcut))
+            act.triggered.connect(slot)
+            return act
+
+        self.act_source = action("folder_source", self._choose_source_dir, QKeySequence.StandardKey.Open)
+        self.act_dest = action("folder_dest", self._choose_dest_dir)
+        self.action_exit = action("quit", self.close, "Ctrl+Q")
+        self.act_tb_convert = action("convert_one", self._convert_current_or_selection)
+        self.act_tb_convert_all = action("convert_all", self._convert_all)
+        self.act_stop = action("stop", self._request_stop, "Esc")
+        self.act_stop.setEnabled(False)
+        self.action_preferences = action("settings", self._open_config_dialog)
+        self.action_manual = action("manual", self._show_manual, QKeySequence.StandardKey.HelpContents)
+        self.action_about = action("about", self._show_about)
+
         menubar = self.menuBar()
-        self.menu_file = menubar.addMenu("File")
-        self.menu_config = menubar.addMenu("Config")
-        self.menu_help = menubar.addMenu("Help")
-
-        # File menu
-        self.action_exit = QAction(get_image_icon("exit.png"), "", self)
-        self.action_exit.triggered.connect(self.close)
-        self.menu_file.addAction(self.action_exit)
-
-        # Config menu
-        self.menu_lang = self.menu_config.addMenu("")
+        self.menu_file = menubar.addMenu("")
+        for act in (self.act_source, self.act_dest, None, self.action_exit):
+            self.menu_file.addSeparator() if act is None else self.menu_file.addAction(act)
+        self.menu_conversion = menubar.addMenu("")
+        for act in (self.act_tb_convert, self.act_tb_convert_all, None, self.act_stop):
+            self.menu_conversion.addSeparator() if act is None else self.menu_conversion.addAction(act)
+        self.menu_config = menubar.addMenu("")
+        self.menu_config.addAction(self.action_preferences)
+        self.menu_lang = self.menu_config.addMenu(suite_icon("language", IMAGES_DIR), "")
         self.lang_group = QActionGroup(self)
         self.lang_group.setExclusive(True)
         self.action_lang_fr = QAction("Français", self, checkable=True)
         self.action_lang_fr.triggered.connect(lambda: self.set_language("fr"))
         self.action_lang_en = QAction("English", self, checkable=True)
         self.action_lang_en.triggered.connect(lambda: self.set_language("en"))
-        for action in (self.action_lang_fr, self.action_lang_en):
-            self.lang_group.addAction(action)
-            self.menu_lang.addAction(action)
-
-        self.action_preferences = QAction(get_image_icon("config.png"), "", self)
-        self.action_preferences.triggered.connect(self._open_config_dialog)
-        self.menu_config.addAction(self.action_preferences)
-
-        # Help menu
-        self.action_manual = QAction(get_image_icon("manual.svg.png"), "", self)
-        self.action_manual.triggered.connect(self._show_manual)
-        self.action_about = QAction(get_image_icon("about.png"), "", self)
-        self.action_about.triggered.connect(self._show_about)
+        for act in (self.action_lang_fr, self.action_lang_en):
+            self.lang_group.addAction(act)
+            self.menu_lang.addAction(act)
+        self.menu_help = menubar.addMenu("")
         self.menu_help.addAction(self.action_manual)
+        self.menu_help.addSeparator()
         self.menu_help.addAction(self.action_about)
 
-        # ------------------------------------------------------------------ Separate toolbars with drag handles
-        # Toolbar 1: Folders
-        self.tb_folders = QToolBar(self)
-        self.tb_folders.setObjectName("tbFolders")
-        self.act_source = QAction(get_image_icon("folder_source.svg.png"), "", self)
-        self.act_source.triggered.connect(self._choose_source_dir)
-        self.tb_folders.addAction(self.act_source)
+        def toolbar(name, actions):
+            bar = QToolBar(self)
+            bar.setObjectName(name)
+            bar.setIconSize(TOOLBAR_SIZE)
+            for act in actions:
+                bar.addSeparator() if act is None else bar.addAction(act)
+            self.addToolBar(bar)
+            return bar
 
-        self.act_dest = QAction(get_image_icon("folder_dest.svg.png"), "", self)
-        self.act_dest.triggered.connect(self._choose_dest_dir)
-        self.tb_folders.addAction(self.act_dest)
-        self.addToolBar(self.tb_folders)
-
-        # Toolbar 2: Conversion actions
-        self.tb_conversion = QToolBar(self)
-        self.tb_conversion.setObjectName("tbConversion")
-        self.act_tb_convert = QAction(get_image_icon("convert_single.svg.png"), "", self)
-        self.act_tb_convert.triggered.connect(self._convert_current)
-        self.tb_conversion.addAction(self.act_tb_convert)
-
-        self.act_tb_convert_all = QAction(get_image_icon("convert_all.svg.png"), "", self)
-        self.act_tb_convert_all.triggered.connect(self._convert_all)
-        self.tb_conversion.addAction(self.act_tb_convert_all)
-        self.addToolBar(self.tb_conversion)
-
-        # Toolbar 3: Tools, manual, and about
-        self.tb_tools = QToolBar(self)
-        self.tb_tools.setObjectName("tbTools")
-        self.tb_tools.addAction(self.action_preferences)
-        self.tb_tools.addAction(self.action_manual)
-        self.tb_tools.addAction(self.action_about)
-        self.addToolBar(self.tb_tools)
-
-        # Toolbar 4: Exit
-        self.tb_exit = QToolBar(self)
-        self.tb_exit.setObjectName("tbExit")
-        self.act_tb_exit = QAction(get_image_icon("exit.png"), "", self)
-        self.act_tb_exit.triggered.connect(self.close)
-        self.tb_exit.addAction(self.act_tb_exit)
-        self.addToolBar(self.tb_exit)
+        self.tb_folders = toolbar("tbFile", [self.act_source, self.act_dest, None, self.action_exit])
+        self.tb_conversion = toolbar("tbConversion", [self.act_tb_convert, self.act_tb_convert_all, self.act_stop])
+        self.tb_tools = toolbar("tbHelp", [self.action_preferences, self.action_manual, self.action_about])
 
         # ------------------------------------------------------------------ Central widget & splitter
         central_widget = QWidget()
@@ -640,17 +618,17 @@ class StampPhotoApp(QMainWindow):
         conv_layout.addWidget(self.combo_res)
 
         self.btn_convert = QPushButton()
-        self.btn_convert.setIcon(get_image_icon("convert_single.svg.png"))
+        self.btn_convert.setIcon(suite_icon("convert_one", IMAGES_DIR))
         self.btn_convert.clicked.connect(self._convert_current)
         conv_layout.addWidget(self.btn_convert)
 
         self.btn_convert_all = QPushButton()
-        self.btn_convert_all.setIcon(get_image_icon("convert_all.svg.png"))
+        self.btn_convert_all.setIcon(suite_icon("convert_all", IMAGES_DIR))
         self.btn_convert_all.clicked.connect(self._convert_all)
         conv_layout.addWidget(self.btn_convert_all)
 
         self.btn_convert_sel = QPushButton()
-        self.btn_convert_sel.setIcon(get_image_icon("convert_all.svg.png"))
+        self.btn_convert_sel.setIcon(suite_icon("convert_all", IMAGES_DIR))
         self.btn_convert_sel.clicked.connect(self._convert_selection)
         self.btn_convert_sel.setEnabled(False)
         conv_layout.addWidget(self.btn_convert_sel)
@@ -700,37 +678,24 @@ class StampPhotoApp(QMainWindow):
         """Update all interface labels immediately when language changes."""
         self.setWindowTitle(self._("StampPhoto - stampOffice Suite"))
 
-        # Menu titles
+        # Menus, actions and toolbars
         self.menu_file.setTitle(self._("&File"))
-        self.menu_config.setTitle(self._("&Config"))
+        self.menu_conversion.setTitle(self._("C&onversion"))
+        self.menu_config.setTitle(self._("&Configuration"))
+        self.menu_lang.setTitle(self._("Language"))
         self.menu_help.setTitle(self._("&Help"))
-
-        # Menu actions
-        self.action_exit.setText(self._("&Exit"))
-        self.menu_lang.setTitle(self._("&Language"))
         self._update_language_checks()
-        self.action_preferences.setText(self._("&Preferences..."))
-        self.action_manual.setText(self._("&Manual"))
-        self.action_about.setText(self._("&About"))
-
-        # Separate toolbars titles
-        self.tb_folders.setWindowTitle(self._("Folders"))
+        for act, text in ((self.act_source, "Source Folder..."), (self.act_dest, "Destination Folder..."),
+                          (self.action_exit, "&Quit"),
+                          (self.act_tb_convert, "Convert the Picture (or the Selection)"),
+                          (self.act_tb_convert_all, "Convert All"), (self.act_stop, "Stop"),
+                          (self.action_preferences, "Settings..."), (self.action_manual, "User Manual"),
+                          (self.action_about, "About StampPhoto")):
+            act.setText(self._(text))
+            act.setToolTip(self._(text).replace("&", ""))
+        self.tb_folders.setWindowTitle(self._("File"))
         self.tb_conversion.setWindowTitle(self._("Conversion"))
-        self.tb_tools.setWindowTitle(self._("Tools"))
-        self.tb_exit.setWindowTitle(self._("Exit"))
-
-        self.act_source.setText(self._("Select Source Folder..."))
-        self.act_source.setToolTip(self._("Select Source Folder..."))
-        self.act_dest.setText(self._("Select Destination Folder..."))
-        self.act_dest.setToolTip(self._("Select Destination Folder..."))
-
-        self.act_tb_convert.setText(self._("Convert Current"))
-        self.act_tb_convert.setToolTip(self._("Convert Current"))
-        self.act_tb_convert_all.setText(self._("Convert All"))
-        self.act_tb_convert_all.setToolTip(self._("Convert All"))
-
-        self.act_tb_exit.setText(self._("&Exit"))
-        self.act_tb_exit.setToolTip(self._("Exit Application"))
+        self.tb_tools.setWindowTitle(self._("Help"))
 
         self.btn_prev.setText(self._("◀ Previous"))
         self.btn_next.setText(self._("Next ▶"))
@@ -743,9 +708,6 @@ class StampPhotoApp(QMainWindow):
                                            "(* and ? wildcards allowed)"))
         self.list_images.setToolTip(self._("Ctrl+click or Shift+click to select several pictures"))
 
-        self.action_preferences.setToolTip(self._("Preferences"))
-        self.action_manual.setToolTip(self._("User manual"))
-        self.action_about.setToolTip(self._("About StampPhoto"))
 
         self.info_box.setTitle(self._("Picture information"))
         for key, text in (("size", self._("File size:")), ("format", self._("Format:")),
@@ -987,6 +949,13 @@ class StampPhotoApp(QMainWindow):
         rows = sorted(self.list_images.row(item) for item in self.list_images.selectedItems())
         return [self.images[r] for r in rows if 0 <= r < len(self.images)]
 
+    def _convert_current_or_selection(self):
+        """Menu / toolbar: the selected pictures when several are selected, else the current one."""
+        if len(self.list_images.selectedItems()) > 1:
+            self._convert_selection()
+        else:
+            self._convert_current()
+
     def _update_selection_state(self):
         """Enable or disable 'Convert Selection' based on current selection."""
         n = len(self.list_images.selectedItems())
@@ -1111,8 +1080,9 @@ class StampPhotoApp(QMainWindow):
     def _set_busy(self, busy: bool, batch: bool):
         """Lock or unlock controls during batch conversion."""
         self._busy = busy
-        for tb in (self.tb_folders, self.tb_conversion, self.tb_tools, self.tb_exit):
-            tb.setEnabled(not busy)
+        for act in (self.act_source, self.act_dest, self.act_tb_convert, self.act_tb_convert_all):
+            act.setEnabled(not busy)
+        self.act_stop.setEnabled(busy and batch)
 
         for widget in (self.btn_convert, self.btn_convert_all, self.combo_res,
                        self.action_preferences, self.menu_lang, self.edit_search,

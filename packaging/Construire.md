@@ -42,3 +42,13 @@ Ne jamais changer `AppId` : c'est lui qui permet la mise à jour d'une installat
 ## Catalogues fournis avec l'installateur (facultatif)
 Placer un dossier `Databases` (et/ou `Photos`) à côté des dossiers `StampAlbum`, `Help`… avant de construire :
 son contenu est installé chez l'utilisateur uniquement s'il n'a pas déjà ces fichiers.
+
+## Icônes
+Les icônes des menus et des barres d'outils des cinq programmes forment un seul jeu, rangé dans
+`Images\icons` : une source SVG et des PNG de 16, 24, 32 et 48 px par icône. Les dessins sont décrits dans
+`packaging\icons\iconset.py` (grille de 24 px, traits de 2 px, encre `#2F3B4C`, accent `#1F7AE0`,
+rouge `#D64541` réservé à supprimer, arrêter et quitter). Après une modification :
+
+    python packaging\icons\make_icons.py
+
+Les programmes chargent ces fichiers avec `SuiteIcons.py`, copié à l'identique dans chaque dossier de programme.

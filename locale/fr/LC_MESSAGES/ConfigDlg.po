@@ -93,3 +93,6 @@ msgstr "Désactivée"
 
 msgid "Automatic save:"
 msgstr "Sauvegarde automatique :"
+
+msgid "US Letter (215.9 x 279.4 mm)"
+msgstr "Lettre US (215,9 x 279,4 mm)"

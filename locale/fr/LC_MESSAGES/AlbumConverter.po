@@ -448,6 +448,47 @@ msgstr "Convertit en albums Stamp Album (.sta) des albums de timbres créés ave
 msgid "Version {version}"
 msgstr "Version {version}"
 
-#: AlbumConverter.py:1441
-msgid "Do you want to quit the album converter?"
-msgstr "Voulez vous quitter album converter?"
+msgid "&File"
+msgstr "&Fichier"
+
+msgid "&Configuration"
+msgstr "&Configuration"
+
+msgid "Language"
+msgstr "Langue"
+
+msgid "Convert AlbumEasy Albums..."
+msgstr "Convertir des albums AlbumEasy…"
+
+msgid "Convert Feuille Album 4 Albums..."
+msgstr "Convertir des albums Feuille Album 4…"
+
+msgid "Settings"
+msgstr "Paramètres"
+
+msgid "Save the Report..."
+msgstr "Enregistrer le rapport…"
+
+msgid "Report"
+msgstr "Rapport"
+
+msgid "Save the report of the conversion"
+msgstr "Enregistrer le rapport de la conversion"
+
+msgid "Open the Destination Folder"
+msgstr "Ouvrir le dossier de destination"
+
+msgid "Destination"
+msgstr "Destination"
+
+msgid "Open the folder of the converted albums"
+msgstr "Ouvrir le dossier des albums convertis"
+
+msgid "User Manual"
+msgstr "Manuel utilisateur"
+
+msgid "About AlbumConverter"
+msgstr "À propos d'AlbumConverter"
+
+msgid "Use the File menu or the toolbar to choose the albums to convert."
+msgstr "Utilisez le menu Fichier ou la barre d'outils pour choisir les albums à convertir."

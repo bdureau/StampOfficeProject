@@ -19,19 +19,20 @@ from datetime import date
 from pathlib import Path
 
 from PyQt6 import QtGui
-from PyQt6.QtCore import Qt, QSize, QTimer, QUrl
+from PyQt6.QtCore import Qt, QTimer, QUrl
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QComboBox, QLabel, QTableWidget, QTableWidgetItem, QPushButton,
     QHeaderView, QLineEdit, QSpinBox, QDoubleSpinBox, QMessageBox,
     QFileDialog, QGroupBox, QFormLayout, QTextEdit, QSplitter,
-    QDialog, QToolBar, QStyle
+    QDialog, QToolBar
 )
-from PyQt6.QtGui import QPixmap, QIcon, QAction, QDesktopServices
+from PyQt6.QtGui import QPixmap, QIcon, QAction, QActionGroup, QDesktopServices, QKeySequence
 
 # Internal module imports
 import SCAppLanguage
 from SCAppLanguage import _, get_language
+from SuiteIcons import suite_icon, TOOLBAR_SIZE
 from SCAppPaths import get_app_dir, get_config_path
 from SCAboutDlg import SCAboutDlg
 from SCConfig import ConfigManager
@@ -42,7 +43,8 @@ from SCDatabase import (CollectionManagerDB, CountryCatalogueDB, STATUS_LABELS, 
                         STATUS_NOT_OWNED, STATUS_OWNED, STATUS_WANTED, STATUS_MISSING,
                         status_label)
 from SCDialogs import ConfigurationDialog, CreateCollectionDialog
-from SCUtils import get_photo_name, find_file_case_insensitive, export_mancolist_to_excel
+from SCUtils import get_photo_name, find_file_case_insensitive, export_mancolist_to_excel, export_mancolist_to_pdf
+from SCStats import compute_statistics, StatisticsDialog
 
 
 class MainWindow(QMainWindow):
@@ -97,13 +99,6 @@ class MainWindow(QMainWindow):
         # Re-apply every text when the language changes
         SCAppLanguage.add_language_listener(self.retranslate_ui)
 
-    def _get_icon(self, icon_filename: str, fallback_standard_icon: QStyle.StandardPixmap) -> QIcon:
-        """Fetch custom PNG icon from images directory or fall back to standard system icon."""
-        custom_icon_path = self.icons_dir / icon_filename
-        if custom_icon_path.exists():
-            return QIcon(str(custom_icon_path))
-        return self.style().standardIcon(fallback_standard_icon)
-
     def _detect_available_countries(self):
         """Detect country database files in the Databases folder."""
         if not self.db_dir.exists():
@@ -118,99 +113,88 @@ class MainWindow(QMainWindow):
                               "(pyodbc or the Access ODBC driver is missing). SQLite is used."))
 
     # ------------------------------------------------------------------ building the window
+    def _icon(self, name: str) -> QIcon:
+        """Icon of the StampOffice set (Images/icons)."""
+        return suite_icon(name, self.icons_dir)
+
     def _create_actions(self):
         """Create shared QActions for menus and toolbars (texts: see retranslate_ui)."""
-        # Action: New Collection
-        icon_add = self._get_icon("new.png", QStyle.StandardPixmap.SP_FileDialogNewFolder)
-        self.action_new_coll = QAction(icon_add, "", self)
-        self.action_new_coll.triggered.connect(self._create_collection)
+        def action(icon, slot, shortcut=None):
+            act = QAction(self._icon(icon), "", self)
+            if shortcut is not None:
+                act.setShortcut(QKeySequence(shortcut))
+            act.triggered.connect(slot)
+            return act
 
-        # Action: Delete Collection
-        icon_del = self._get_icon("trash.png", QStyle.StandardPixmap.SP_TrashIcon)
-        self.action_del_coll = QAction(icon_del, "", self)
-        self.action_del_coll.triggered.connect(self._delete_collection)
+        # File
+        self.action_new_coll = action("collection_new", self._create_collection, QKeySequence.StandardKey.New)
+        self.action_del_coll = action("collection_delete", self._delete_collection)
+        self.action_backup = action("backup", self._backup_collection)
+        self.action_restore = action("restore", self._restore_collection)
+        self.action_backup_dir = action("backup_folder",
+                                        lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(get_backup_dir()))))
+        self.action_exit = action("quit", self.close, "Ctrl+Q")
+        # Tools
+        self.action_stats = action("stats", self._show_statistics)
+        self.action_export_mancolist = action("mancolist_xlsx", self._export_mancolist)
+        self.action_export_pdf = action("mancolist_pdf", self._export_mancolist_pdf)
+        # Configuration, Help
+        self.action_config = action("settings", self._open_settings)
+        self.action_manual = action("manual", self._open_manual, QKeySequence.StandardKey.HelpContents)
+        self.action_about = action("about", self._show_about)
+        # Configuration > Language: French / English, saved and applied at once
+        self.language_group = QActionGroup(self)
+        self.language_group.setExclusive(True)
+        self.language_actions = {}
+        for code, label in (("fr", "Français"), ("en", "English")):
+            act = QAction(label, self, checkable=True)
+            act.setChecked(code == get_language())
+            act.triggered.connect(lambda _checked=False, c=code: self._set_language(c))
+            self.language_group.addAction(act)
+            self.language_actions[code] = act
 
-        # Actions: backups of the collection
-        icon_backup = self._get_icon("save.png", QStyle.StandardPixmap.SP_DialogSaveButton)
-        self.action_backup = QAction(icon_backup, "", self)
-        self.action_backup.triggered.connect(self._backup_collection)
-        self.action_restore = QAction(self._get_icon("open.png", QStyle.StandardPixmap.SP_DialogOpenButton), "", self)
-        self.action_restore.triggered.connect(self._restore_collection)
-        self.action_backup_dir = QAction(self._get_icon("folder.png", QStyle.StandardPixmap.SP_DirOpenIcon), "", self)
-        self.action_backup_dir.triggered.connect(
-            lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(get_backup_dir()))))
-
-        # Action: Export Mancolist
-        icon_export = self._get_icon("export_to_csv.png", QStyle.StandardPixmap.SP_DialogSaveButton)
-        self.action_export_mancolist = QAction(icon_export, "", self)
-        self.action_export_mancolist.triggered.connect(self._export_mancolist)
-
-        # Action: Configuration
-        icon_config = self._get_icon("config.png", QStyle.StandardPixmap.SP_FileDialogEnd)
-        self.action_config = QAction(icon_config, "", self)
-        self.action_config.triggered.connect(self._open_settings)
-
-        # Action: User Manual
-        icon_help = self._get_icon("manual.svg.png", QStyle.StandardPixmap.SP_DialogHelpButton)
-        self.action_manual = QAction(icon_help, "", self)
-        self.action_manual.triggered.connect(self._open_manual)
-
-        # Action: About
-        icon_about = self._get_icon("about.png", QStyle.StandardPixmap.SP_MessageBoxInformation)
-        self.action_about = QAction(icon_about, "", self)
-        self.action_about.triggered.connect(self._show_about)
-
-        # Action: Exit Application
-        icon_exit = self._get_icon("exit.png", QStyle.StandardPixmap.SP_DialogCloseButton)
-        self.action_exit = QAction(icon_exit, "", self)
-        self.action_exit.setShortcut("Ctrl+Q")
-        self.action_exit.triggered.connect(self.close)
+    def _set_language(self, lang: str):
+        """Language chosen in the Configuration menu."""
+        self.config_manager.set_settings(lang, self.config_manager.get_db_type())
+        if lang != get_language():
+            SCAppLanguage.set_language(lang)
 
     def _create_menu_and_toolbar(self):
-        """Build Menu Bar and Top ToolBar."""
+        """Menus in the order shared by the suite (File, Tools, Configuration, Help)
+        and one toolbar per menu, as in Stamp Album."""
         menu_bar = self.menuBar()
 
-        # Collection Menu
-        self.collection_menu = menu_bar.addMenu("")
-        self.collection_menu.addAction(self.action_new_coll)
-        self.collection_menu.addAction(self.action_del_coll)
-        self.collection_menu.addSeparator()
-        self.collection_menu.addAction(self.action_backup)
-        self.collection_menu.addAction(self.action_restore)
-        self.collection_menu.addAction(self.action_backup_dir)
-        self.collection_menu.addSeparator()
-        self.collection_menu.addAction(self.action_exit)
+        def fill(target, actions):
+            for act in actions:
+                target.addSeparator() if act is None else target.addAction(act)
 
-        # Tools Menu
+        self.collection_menu = menu_bar.addMenu("")      # File
+        fill(self.collection_menu, [self.action_new_coll, self.action_del_coll, None, self.action_backup,
+                                    self.action_restore, self.action_backup_dir, None, self.action_exit])
         self.tools_menu = menu_bar.addMenu("")
-        self.tools_menu.addAction(self.action_export_mancolist)
-
-        # Settings Menu
+        fill(self.tools_menu, [self.action_stats, None, self.action_export_mancolist, self.action_export_pdf])
         self.config_menu = menu_bar.addMenu("")
         self.config_menu.addAction(self.action_config)
-
-        # Help Menu
+        self.language_menu = self.config_menu.addMenu(self._icon("language"), "")
+        for code in ("fr", "en"):
+            self.language_menu.addAction(self.language_actions[code])
         self.help_menu = menu_bar.addMenu("")
-        self.help_menu.addAction(self.action_manual)
-        self.help_menu.addSeparator()
-        self.help_menu.addAction(self.action_about)
+        fill(self.help_menu, [self.action_manual, None, self.action_about])
 
-        # Top ToolBar
-        self.toolbar = QToolBar(self)
-        self.toolbar.setIconSize(QSize(24, 24))
-        self.toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.toolbar)
-
-        self.toolbar.addAction(self.action_new_coll)
-        self.toolbar.addAction(self.action_del_coll)
-        self.toolbar.addSeparator()
-        self.toolbar.addAction(self.action_export_mancolist)
-        self.toolbar.addSeparator()
-        self.toolbar.addAction(self.action_config)
-        self.toolbar.addAction(self.action_manual)
-        self.toolbar.addAction(self.action_about)
-        self.toolbar.addSeparator()
-        self.toolbar.addAction(self.action_exit)
+        self.toolbars = {}
+        for key, actions in (
+                ("file", [self.action_new_coll, self.action_del_coll, None, self.action_backup, self.action_restore,
+                          None, self.action_exit]),
+                ("tools", [self.action_stats, self.action_export_mancolist, self.action_export_pdf]),
+                ("help", [self.action_config, self.action_manual, self.action_about])):
+            bar = QToolBar(self)
+            bar.setObjectName(f"{key}ToolBar")
+            bar.setIconSize(TOOLBAR_SIZE)
+            bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+            fill(bar, actions)
+            self.addToolBar(Qt.ToolBarArea.TopToolBarArea, bar)
+            self.toolbars[key] = bar
+        self.toolbar = self.toolbars["file"]
 
     def _init_ui(self):
         """Initialize main layout and child widgets (texts: see retranslate_ui)."""
@@ -348,26 +332,33 @@ class MainWindow(QMainWindow):
         Called when the window is built and after each change of language."""
         self.setWindowTitle(_("StampCatalogue - Stamp Collection Manager"))
 
-        # Actions (menus and toolbar)
+        # Actions (menus and toolbars)
         for action, text, tip in (
                 (self.action_new_coll, "New Collection...", "Create a new collection"),
-                (self.action_del_coll, "Delete Collection", "Delete current collection"),
-                (self.action_export_mancolist, "Export Mancolist (Excel)", "Export missing stamps to Excel"),
-                (self.action_backup, "Back Up the Collection...", "Save a copy of all your collections"),
+                (self.action_del_coll, "Delete the Collection...", "Delete current collection"),
+                (self.action_backup, "Back Up the Collections...", "Save a copy of all your collections"),
                 (self.action_restore, "Restore a Backup...", "Replace your collections by a backup"),
                 (self.action_backup_dir, "Open the Backups Folder", "Automatic daily backups of your collections"),
+                (self.action_exit, "&Quit", "Quit application"),
+                (self.action_stats, "Statistics...", "Figures and progress of the current collection"),
+                (self.action_export_mancolist, "Export the Mancolist to Excel...", "Export missing stamps to Excel"),
+                (self.action_export_pdf, "Export the Mancolist to PDF...", "Export missing stamps to a printable PDF file"),
                 (self.action_config, "Settings...", "Configure application settings"),
                 (self.action_manual, "User Manual", "Open user manual"),
-                (self.action_about, "About", "About StampCatalogue"),
-                (self.action_exit, "Quit", "Quit application")):
+                (self.action_about, "About StampCatalogue", "About StampCatalogue")):
             action.setText(_(text))
             action.setToolTip(_(tip))
 
-        self.collection_menu.setTitle(_("&Collection"))
+        self.collection_menu.setTitle(_("&File"))
         self.tools_menu.setTitle(_("&Tools"))
         self.config_menu.setTitle(_("&Configuration"))
+        self.language_menu.setTitle(_("Language"))
         self.help_menu.setTitle(_("&Help"))
-        self.toolbar.setWindowTitle(_("Main Toolbar"))
+        for key, title in (("file", "File"), ("tools", "Tools"), ("help", "Help")):
+            self.toolbars[key].setWindowTitle(_(title))
+        act = self.language_actions.get(get_language())
+        if act is not None:
+            act.setChecked(True)
 
         # Group boxes, labels, fields
         self.coll_box.setTitle(_("Collection Selection"))
@@ -752,10 +743,15 @@ class MainWindow(QMainWindow):
 
         self._refresh_table()
 
-    def _export_mancolist(self):
-        """Export missing stamps for the active collection to an Excel file."""
+    def _collection_name(self) -> str:
+        return self.combo_collections.currentText().split(" (")[0]
+
+    def _build_mancolist(self):
+        """Missing and wanted stamps of the active collection, as rows to export.
+        None (after a message) when there is no collection or nothing missing."""
         if not self.country_db or self.current_collection_id is None:
-            return
+            QMessageBox.information(self, _("Information"), _("Select a collection first."))
+            return None
 
         stamps = self.country_db.get_stamps()
         user_items = self.central_db.get_collection_items(self.current_collection_id)
@@ -772,9 +768,62 @@ class MainWindow(QMainWindow):
 
         if not mancolist:
             QMessageBox.information(self, _("Information"), _("No missing stamps found for this collection."))
+            return None
+        return mancolist
+
+    def _show_statistics(self):
+        """Figures of the active collection against its whole catalogue."""
+        if not self.country_db or self.current_collection_id is None:
+            QMessageBox.information(self, _("Information"), _("Select a collection first."))
+            return
+        stats = compute_statistics(self.country_db.get_stamps(),
+                                   self.central_db.get_collection_items(self.current_collection_id))
+        StatisticsDialog(self._collection_name(), self.current_country, stats, self).exec()
+
+    def _export_mancolist_pdf(self):
+        """Export missing stamps for the active collection to a printable PDF file."""
+        mancolist = self._build_mancolist()
+        if mancolist is None:
+            return
+        coll_name = self._collection_name()
+        file_path, _filter = QFileDialog.getSaveFileName(
+            self, _("Save Mancolist"), f"Mancolist_{coll_name}.pdf", f"{_('PDF Files')} (*.pdf)")
+        if not file_path:
+            return
+        if not file_path.lower().endswith(".pdf"):
+            file_path += ".pdf"
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            export_mancolist_to_pdf(file_path, mancolist, _("Mancolist: {name}").format(name=coll_name),
+                                    self.current_country or "")
+        except PermissionError:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(
+                self, _("Save Mancolist"),
+                _("The file could not be written: it is probably open in another program. "
+                  "Close it and try again, or choose another name.") + f"\n{file_path}")
+            return
+        except OSError as e:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.critical(self, _("Save Mancolist"),
+                                 _("The file could not be written:") + f"\n{file_path}\n\n{e}")
+            return
+        QApplication.restoreOverrideCursor()
+        box = QMessageBox(QMessageBox.Icon.Information, _("Success"),
+                          f"{_('Mancolist exported successfully:')}\n{file_path}", parent=self)
+        open_btn = box.addButton(_("Open the PDF"), QMessageBox.ButtonRole.ActionRole)
+        box.addButton(QMessageBox.StandardButton.Ok)
+        box.exec()
+        if box.clickedButton() is open_btn:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(file_path))
+
+    def _export_mancolist(self):
+        """Export missing stamps for the active collection to an Excel file."""
+        mancolist = self._build_mancolist()
+        if mancolist is None:
             return
 
-        coll_name = self.combo_collections.currentText().split(" (")[0]
+        coll_name = self._collection_name()
         default_filename = f"Mancolist_{coll_name}.xlsx"
 
         file_path, _filter = QFileDialog.getSaveFileName(

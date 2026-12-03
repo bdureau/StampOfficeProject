@@ -26,6 +26,7 @@ from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPixmap
 from PyQt6.QtWidgets import QGraphicsScene, QGraphicsTextItem
 
 from Stamp import Stamp
+from ImportMsg import ImportMsg   # notes translated when displayed
 
 PX_PER_MM = 96.0 / 25.4
 
@@ -447,7 +448,7 @@ class AlbumEasyImporter:
         text = '\n'.join(re.sub(r'\s+', ' ', part).strip() for part in text.split('\n'))
         text = text.rstrip('\n')
         if p['align'] == 'left':
-            self.notes.add("Paragraphes JUSTIFIED importés alignés à gauche.")
+            self.notes.add(ImportMsg("JUSTIFIED paragraphs imported left-aligned."))
         saved = (self.x0, self.x1)
         self.x0 = min(saved[1] - mm(20), saved[0] + mm(p['pad_l']))
         self.x1 = max(self.x0 + mm(20), saved[1] - mm(p['pad_r']))
@@ -530,7 +531,7 @@ class AlbumEasyImporter:
         w, h = self._box_size(nums)
         s = s + [''] * 5
         if any(a.value.upper() == 'NO_FRAME' for a in args if not a.quoted):
-            self.notes.add("NO_FRAME ignoré : les cases sont toujours encadrées.")
+            self.notes.add(ImportMsg("NO_FRAME ignored: the boxes are always framed."))
         self.row.append(PendingStamp(w, h, nbr=self._join(s[1], s[2]),
                                      value=self._join(s[3], s[4]),
                                      pixmap=self._load_pixmap(s[0])))
@@ -546,7 +547,7 @@ class AlbumEasyImporter:
         if target is not None and strings:
             target.heading = strings[0]
             if len([a for a in args if a.is_number]) > 1:
-                self.notes.add("Décalage horizontal des STAMP_HEADING ignoré.")
+                self.notes.add(ImportMsg("Horizontal offset of STAMP_HEADING ignored."))
 
     def _boxes_size_adjust(self, args):
         nums = self._nums(args)
@@ -622,7 +623,7 @@ class AlbumEasyImporter:
             if cur and cur_w + extra > avail:
                 chunks.append(cur)
                 cur, cur_w = [s], w
-                self.notes.add("Rangées trop larges coupées automatiquement.")
+                self.notes.add(ImportMsg("Rows too wide were split automatically."))
             else:
                 cur.append(s)
                 cur_w += extra
@@ -673,9 +674,9 @@ class AlbumEasyImporter:
         if (self.y + above + below > self.bottom and self.columns is None
                 and self.y > self.content_top + 1):
             self._start_page(info=self.pages[-1].is_info, continuation=True)
-            self.notes.add("Rangées ne tenant pas dans le cadre reportées sur une page de suite.")
+            self.notes.add(ImportMsg("Rows that do not fit in the frame were moved to a continuation page."))
         elif self.y + above + below > self.bottom:
-            self.notes.add("Certaines pages débordent du cadre (contenu trop haut).")
+            self.notes.add(ImportMsg("Some pages overflow the frame (content too tall)."))
 
         base = self.y + above
         for p in placed:
@@ -705,7 +706,7 @@ class AlbumEasyImporter:
             center = box.mapToItem(grp, box.boundingRect().center())
             grp.setTransformOriginPoint(center)
             grp.setRotation(nums[6])
-            self.notes.add("La rotation des PAGE_ADD_BOX n'est pas conservée à l'enregistrement.")
+            self.notes.add(ImportMsg("The rotation of PAGE_ADD_BOX is not kept when saving."))
         self._commit(grp)
 
     def _page_background_img(self, args):
@@ -733,7 +734,7 @@ class AlbumEasyImporter:
         if len(nums) >= 2:
             self.page_w_mm, self.page_h_mm = nums[0], nums[1]
             if not any(abs(min(nums[:2]) - v) < 3 for v in (210.0, 215.9)):
-                self.notes.add(f"Format {nums[0]}x{nums[1]} mm non géré : A4 utilisé.")
+                self.notes.add(ImportMsg("Paper size {w}x{h} mm not supported: A4 used.", w=nums[0], h=nums[1]))
 
     def _album_pages_margins(self, args):
         nums = self._nums(args)

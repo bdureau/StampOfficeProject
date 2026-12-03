@@ -83,7 +83,7 @@ class ConfigDlg(QDialog):
         self.selectedPaperCombo = QComboBox()
         self.selectedPaperCombo.setMaximumWidth(200)
         self.selectedPaperCombo.addItem("A4 (210 x 297 mm)", self.PAPER_A4)
-        self.selectedPaperCombo.addItem("US Letter (215.9 x 279.4 mm)", self.PAPER_LETTER)
+        self.selectedPaperCombo.addItem(_("US Letter (215.9 x 279.4 mm)"), self.PAPER_LETTER)
 
         # Default Border Type
         self.selectedBorderCombo = QComboBox()

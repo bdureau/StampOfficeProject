@@ -28,6 +28,7 @@ import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 from ACAboutDlg import ACAboutDlg
+from SuiteIcons import suite_icon, TOOLBAR_SIZE
 
 from PyQt6.QtCore import QLibraryInfo, QLocale, QSettings, Qt, QTimer, QTranslator, QUrl
 from PyQt6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QIcon, QKeySequence
@@ -88,6 +89,8 @@ def set_language(lang: str):
     _current_language = lang
     _translation = gettext.translation('AlbumConverter', localedir=_locale_dir(),
                                        languages=[lang], fallback=True)
+    import ImportMsg   # notes and warnings of the importers, in the same language
+    ImportMsg.set_language(lang, _locale_dir())
 
 
 def _(text: str) -> str:
@@ -297,7 +300,19 @@ def find_image(filename: str):
     return None
 
 
+# Commands drawn with the icon set shared by the suite (Images/icons, SuiteIcons.py)
+SUITE_ICONS = {"albumeasy": "convert_albumeasy", "feuille": "convert_feuille", "config": "settings",
+               "stop": "stop", "quit": "quit", "folder": "folder", "report": "report", "help": "manual",
+               "about": "about"}
+
+
 def make_icon(name: str) -> QIcon:
+    if name not in _icon_cache and name in SUITE_ICONS:
+        for folder in _resource_dirs("Images"):
+            icon = suite_icon(SUITE_ICONS[name], folder)
+            if not icon.isNull():
+                _icon_cache[name] = icon
+                break
     if name not in _icon_cache:
         path = find_image(ICON_FILES[name])
         if path is not None:
@@ -306,6 +321,15 @@ def make_icon(name: str) -> QIcon:
             _missing_icons.append(ICON_FILES[name])
             _icon_cache[name] = QApplication.style().standardIcon(_FALLBACK[name])
     return _icon_cache[name]
+
+
+def make_icon_suite(name: str) -> QIcon:
+    """An icon of the suite set that has no entry in ICON_FILES (language...)."""
+    for folder in _resource_dirs("Images"):
+        icon = suite_icon(name, folder)
+        if not icon.isNull():
+            return icon
+    return QIcon()
 
 
 def _app_icon():
@@ -424,7 +448,7 @@ def convert_file(mode, source: Path, target: Path, options: Options = None, on_p
             report = XlsAlbumImporter(album, str(source)).run()
             if report.get("no_image"):
                 warnings.append(Msg("{n} stamp(s) without image", n=report["no_image"]))
-            warnings += [w.replace("\n", " ") for w in report.get("warnings", [])]
+            warnings += list(report.get("warnings", []))   # ImportMsg: translated when shown
 
         if not album.pages:
             raise ConversionError(Msg("No album page was found in this file."))
@@ -815,7 +839,7 @@ class ConverterWindow(QMainWindow):
     # ------------------------------------------------------------------ UI
     def _create_actions(self):
         self.actAlbumEasy = QAction(make_icon("albumeasy"), "", self)
-        self.actAlbumEasy.setShortcut(QKeySequence("Ctrl+E"))
+        self.actAlbumEasy.setShortcut(QKeySequence.StandardKey.Open)
         self.actAlbumEasy.triggered.connect(lambda: self.start_dialog(MODE_ALBUMEASY))
 
         self.actFeuille = QAction(make_icon("feuille"), "", self)
@@ -827,7 +851,17 @@ class ConverterWindow(QMainWindow):
         self.actConfig.triggered.connect(self.open_config)
 
         self.actStop = QAction(make_icon("stop"), "", self)
+        self.actStop.setShortcut(QKeySequence("Esc"))
         self.actStop.triggered.connect(self.request_stop)
+
+        self.actReport = QAction(make_icon("report"), "", self)
+        self.actReport.setShortcut(QKeySequence.StandardKey.Save)
+        self.actReport.triggered.connect(self.save_report)
+        self.actReport.setEnabled(False)
+
+        self.actOpenFolder = QAction(make_icon("folder"), "", self)
+        self.actOpenFolder.triggered.connect(self.open_destination)
+        self.actOpenFolder.setEnabled(False)
 
         self.actQuit = QAction(make_icon("quit"), "", self)
         self.actQuit.setShortcut(QKeySequence("Ctrl+Q"))
@@ -851,19 +885,17 @@ class ConverterWindow(QMainWindow):
             self.languageActions[code] = act
 
     def _create_menus(self):
-        self.menuConversion = self.menuBar().addMenu("")
-        self.menuConversion.addAction(self.actAlbumEasy)
-        self.menuConversion.addAction(self.actFeuille)
-        self.menuConversion.addSeparator()
-        self.menuConversion.addAction(self.actStop)
-        self.menuConversion.addSeparator()
-        self.menuConversion.addAction(self.actQuit)
+        # File, Configuration, Help: the order shared by every application of the suite
+        self.menuConversion = self.menuBar().addMenu("")          # "File"
+        for act in (self.actAlbumEasy, self.actFeuille, None, self.actStop, None,
+                    self.actReport, self.actOpenFolder, None, self.actQuit):
+            self.menuConversion.addSeparator() if act is None else self.menuConversion.addAction(act)
 
         self.menuConfig = self.menuBar().addMenu("")
         self.menuConfig.addAction(self.actConfig)
         self.menuLanguage = self.menuConfig.addMenu("")
-        for act in self.languageActions.values():
-            self.menuLanguage.addAction(act)
+        for code in sorted(self.languageActions, key=lambda c: c != "fr"):    # Français, English
+            self.menuLanguage.addAction(self.languageActions[code])
 
         self.menuHelp = self.menuBar().addMenu("")
         self.menuHelp.addAction(self.actManual)
@@ -880,18 +912,17 @@ class ConverterWindow(QMainWindow):
         def toolbar(name, actions):
             tb = QToolBar(self)
             tb.setObjectName(name)
+            tb.setIconSize(TOOLBAR_SIZE)
             tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)    # text in the tooltips
             for act in actions:
-                tb.addAction(act)
+                tb.addSeparator() if act is None else tb.addAction(act)
             self.addToolBar(tb)
             return tb
 
-        # Same grouping as the editor: conversion commands with Quit at the end,
-        # then help, about and settings
-        self.convToolBar = toolbar("conversionToolBar",
-                                   [self.actAlbumEasy, self.actFeuille, self.actStop])
-        self.helpToolBar = toolbar("helpToolBar", [self.actManual, self.actAbout, self.actConfig])
-        self.exitToolBar = toolbar("exitToolBar", [self.actQuit])
+        # One toolbar per menu: File (Quit last), then Help (settings, manual, about)
+        self.convToolBar = toolbar("fileToolBar", [self.actAlbumEasy, self.actFeuille, self.actStop, None,
+                                                   self.actReport, self.actOpenFolder, None, self.actQuit])
+        self.helpToolBar = toolbar("helpToolBar", [self.actConfig, self.actManual, self.actAbout])
 
     def _create_central(self):
         self.titleLabel = QLabel()
@@ -950,25 +981,29 @@ class ConverterWindow(QMainWindow):
     def retranslate(self):
         """(Re)apply every text of the window in the current language."""
         self.setWindowTitle(_("Stamp Album - Album converter"))
-        self.menuConversion.setTitle(_("&Conversion"))
-        self.menuConfig.setTitle(_("Con&figuration"))
-        self.menuLanguage.setTitle(_("&Language"))
+        self.menuConversion.setTitle(_("&File"))
+        self.menuConfig.setTitle(_("&Configuration"))
+        self.menuLanguage.setTitle(_("Language"))
+        self.menuLanguage.setIcon(make_icon_suite("language"))
         self.menuHelp.setTitle(_("&Help"))
-        self.convToolBar.setWindowTitle(_("Conversion"))
+        self.convToolBar.setWindowTitle(_("File"))
         self.helpToolBar.setWindowTitle(_("Help"))
 
         texts = [
-            (self.actAlbumEasy, _("Convert &AlbumEasy files..."), _("AlbumEasy"),
+            (self.actAlbumEasy, _("Convert AlbumEasy Albums..."), _("AlbumEasy"),
              _("Convert AlbumEasy description files (.txt) to Stamp Album albums")),
-            (self.actFeuille, _("Convert &Feuille Album 4 files..."), _("Feuille Album 4"),
+            (self.actFeuille, _("Convert Feuille Album 4 Albums..."), _("Feuille Album 4"),
              _("Convert Feuille Album 4 Excel albums (.xls) to Stamp Album albums")),
-            (self.actConfig, _("&Settings..."), _("Configuration"),
+            (self.actConfig, _("&Settings..."), _("Settings"),
              _("Language and conversion options")),
             (self.actStop, _("S&top conversion"), _("Stop"),
              _("Stop after the current file (albums already converted are kept)")),
             (self.actQuit, _("&Quit"), _("Quit"), _("Quit the album converter")),
-            (self.actManual, _("User &manual"), _("User manual"), _("Open the user manual (PDF)")),
-            (self.actAbout, _("&About..."), _("About"), _("About the album converter")),
+            (self.actReport, _("Save the Report..."), _("Report"), _("Save the report of the conversion")),
+            (self.actOpenFolder, _("Open the Destination Folder"), _("Destination"),
+             _("Open the folder of the converted albums")),
+            (self.actManual, _("User Manual"), _("User Manual"), _("Open the user manual (PDF)")),
+            (self.actAbout, _("About AlbumConverter"), _("About"), _("About the album converter")),
         ]
         for act, menu_text, short, tip in texts:
             act.setText(menu_text)
@@ -991,7 +1026,7 @@ class ConverterWindow(QMainWindow):
             return                                  # updated live during the batch
         if not self.jobs:
             self.titleLabel.setText(_("No conversion in progress"))
-            self.currentLabel.setText(_("Use the Conversion menu or the toolbar to choose the albums to convert."))
+            self.currentLabel.setText(_("Use the File menu or the toolbar to choose the albums to convert."))
             self.summaryLabel.setText("")
             self.progress.setFormat("")
             return
@@ -1034,6 +1069,8 @@ class ConverterWindow(QMainWindow):
         has_jobs = bool(self.jobs)
         self.openFolderButton.setEnabled(has_jobs and self.dest is not None)
         self.reportButton.setEnabled(has_jobs)
+        self.actOpenFolder.setEnabled(self.openFolderButton.isEnabled())
+        self.actReport.setEnabled(has_jobs)
         if not has_jobs:
             self.progress.setRange(0, 1)
             self.progress.setValue(0)
@@ -1204,6 +1241,8 @@ class ConverterWindow(QMainWindow):
         self.stopButton.setText(_("&Stop"))
         self.openFolderButton.setEnabled(True)
         self.reportButton.setEnabled(False)
+        self.actOpenFolder.setEnabled(True)
+        self.actReport.setEnabled(False)
         if self.same_as_source:
             self.titleLabel.setText(_("Converting {kind} files (saved next to the source files)").format(
                 kind=MODE_NAMES[mode]))

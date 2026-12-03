@@ -41,7 +41,8 @@ import gzip
 from TextDlg import TextDlg
 
 from AppLanguage import get_language, set_language, translator
-from PyQt6.QtGui import QAction, QIcon, QKeySequence, QDesktopServices
+from SuiteIcons import suite_icon, TOOLBAR_SIZE
+from PyQt6.QtGui import QAction, QActionGroup, QIcon, QKeySequence, QDesktopServices
 from PyQt6.QtCore import QUrl, QTimer
 
 from AlbumFiles import (
@@ -131,6 +132,7 @@ class Window(QMainWindow):
 
         # Initialize UI elements and action bindings
         self._createActions()
+        self._applySuiteIcons()
         self._createMenuBar()
         self._createToolBars()
         self._connectActions()
@@ -196,12 +198,16 @@ class Window(QMainWindow):
         self._i18n = alive
         self.updateStatusFile(self.currentAlbumName)
         self.updatePageFormatStatus()
+        view = self.getCurrentPage()
+        if view is not None and not sip.isdeleted(view) and hasattr(view, "getZoomFactor"):
+            self.updateZoomStatus(int(round(view.getZoomFactor() * 100)))
         self.update_window_title()
 
     def applyLanguage(self, lang: str):
         """Switch the interface language immediately (called after the configuration)."""
         if set_language(lang):
             self.retranslateUi()
+        self._checkLanguageAction()
 
     def _markModified(self):
         """Flag a change that is not recorded in a page undo stack
@@ -292,85 +298,166 @@ class Window(QMainWindow):
             return res_dir
         return Path(__file__).resolve().parent / folder_name
 
-    def _get_icon(self, icon_filename: str) -> QIcon:
-        """Utility to load an icon robustly from the 'Images' directory."""
-        path = self.images_dir / icon_filename
-        if path.exists():
-            return QIcon(str(path))
-        return QIcon(f"../Images/{icon_filename}")
+    # ------------------------------------------------------------------ suite icons
+    ACTION_ICONS = {
+        "newAction": "new", "openAction": "open", "saveAction": "save", "saveAsAction": "save_as",
+        "importAlbumEasyAction": "album_import", "importExcelAlbumAction": "xlsx_import",
+        "printPreviewCurrentPageAction": "preview", "printPreviewAllPagesAction": "preview_all",
+        "printPDFAction": "pdf", "printAction": "pdf_all", "exitAction": "quit",
+        "undoAction": "undo", "redoAction": "redo", "cutAction": "cut", "copyAction": "copy",
+        "pasteAction": "paste", "selectAllAction": "select_all",
+        "newStampAction": "stamp_db", "newCatalogRichTextStampAction": "stamp_rich_db",
+        "newRichTextStampAction": "stamp_rich", "newCustomStampAction": "stamp_custom", "editStampAction": "stamp_edit",
+        "alignLeftAction": "align_left", "alignRightAction": "align_right", "alignTopAction": "align_top",
+        "alignBottomAction": "align_bottom", "centerHorizontallyAction": "center_h", "centerVerticallyAction": "center_v",
+        "distributeHorizontallyAction": "distribute_h", "distributeVerticallyAction": "distribute_v",
+        "autoArrangeAction": "auto_arrange",
+        "newPageAction": "page_new", "changePageSetupAction": "page_setup", "changeBorderCurrentAction": "border",
+        "changeBorderAllAction": "border_all", "drawGridAction": "grid", "reorderPagesAction": "thumbnails",
+        "deletePageObjectsAction": "page_clear", "deletePageAction": "page_delete",
+        "albumInfoAction": "album_info", "deleteAlbumAction": "album_delete",
+        "newTextAction": "text", "newRichTextAction": "rich_text", "newImageAction": "image",
+        "newCopyRightAction": "copyright", "newCopyRightAllPagesAction": "copyright_all",
+        "newPageNbrAction": "page_number", "newPageNbrAllPagesAction": "page_number_all",
+        "newYearToPageAction": "year", "newYearToAllPagesAction": "year_all",
+        "setupAppAction": "settings", "helpContentAction": "manual", "aboutAction": "about",
+    }
+    ACTION_SHORTCUTS = {
+        "newAction": QKeySequence.StandardKey.New, "printAction": QKeySequence.StandardKey.Print,
+        "exitAction": "Ctrl+Q", "cutAction": QKeySequence.StandardKey.Cut, "copyAction": QKeySequence.StandardKey.Copy,
+        "pasteAction": QKeySequence.StandardKey.Paste, "helpContentAction": QKeySequence.StandardKey.HelpContents,
+    }
+
+    def _icon(self, name: str) -> QIcon:
+        """Icon of the StampOffice set (Images/icons)."""
+        return suite_icon(name, self.images_dir)
+
+    def _applySuiteIcons(self):
+        """Same icons and shortcuts in every application of the suite."""
+        for attr, name in self.ACTION_ICONS.items():
+            getattr(self, attr).setIcon(self._icon(name))
+        for attr, key in self.ACTION_SHORTCUTS.items():
+            getattr(self, attr).setShortcut(QKeySequence(key))
+
+    def _createLanguageMenu(self, parent_menu):
+        """Configuration > Language: French / English, applied at once and saved."""
+        self.languageMenu = self._tr(parent_menu.addMenu(""), "setTitle", "Language")
+        self.languageMenu.setIcon(self._icon("language"))
+        self.languageGroup = QActionGroup(self)
+        self.languageGroup.setExclusive(True)
+        self.languageActions = {}
+        for code, label in (("fr", "Français"), ("en", "English")):
+            act = QAction(label, self, checkable=True)
+            act.triggered.connect(lambda _checked=False, c=code: self.changeLanguageFromMenu(c))
+            self.languageGroup.addAction(act)
+            self.languageMenu.addAction(act)
+            self.languageActions[code] = act
+        self._checkLanguageAction()
+
+    def _checkLanguageAction(self):
+        act = getattr(self, "languageActions", {}).get(get_language())
+        if act is not None:
+            act.setChecked(True)
+
+    def changeLanguageFromMenu(self, lang: str):
+        """Save the language chosen in the menu and apply it immediately."""
+        from SAAppPaths import read_config, write_config
+        import ConfigFile
+        parser = read_config()
+        if not parser.has_section(ConfigFile.SECTION):
+            parser.add_section(ConfigFile.SECTION)
+        parser.set(ConfigFile.SECTION, "language", lang)
+        try:
+            write_config(parser)
+        except OSError as e:
+            QMessageBox.warning(self, _("Settings"), _("The settings could not be saved:") + f"\n{e}")
+        self.applyLanguage(lang)
 
     def _createMenuBar(self):
-        """Construct the main menu bar."""
+        """Construct the main menu bar: File, Edit, the menus of Stamp Album, Configuration, Help
+        (the same order and endings in every application of the suite)."""
         menuBar = self.menuBar()
 
-        # File Menu
+        # File
         fileMenu = self._tr(QMenu(self), "setTitle", "&File")
         menuBar.addMenu(fileMenu)
         fileMenu.addAction(self.newAction)
         fileMenu.addAction(self.openAction)
         self.recentMenu = self._tr(fileMenu.addMenu(""), "setTitle", "Recent albums")
+        self.recentMenu.setIcon(self._icon("recent"))
         self.recentMenu.aboutToShow.connect(self._populateRecentMenu)
+        fileMenu.addSeparator()
         fileMenu.addAction(self.importAlbumEasyAction)
         fileMenu.addAction(self.importExcelAlbumAction)
+        fileMenu.addSeparator()
         fileMenu.addAction(self.saveAction)
         fileMenu.addAction(self.saveAsAction)
-        fileMenu.addAction(self.printAction)
+        fileMenu.addSeparator()
         fileMenu.addAction(self.printPreviewCurrentPageAction)
         fileMenu.addAction(self.printPreviewAllPagesAction)
         fileMenu.addAction(self.printPDFAction)
+        fileMenu.addAction(self.printAction)
+        fileMenu.addSeparator()
         fileMenu.addAction(self.exitAction)
 
-        # Edit Menu
+        # Edit
         editMenu = self._tr(menuBar.addMenu(""), "setTitle", "&Edit")
         editMenu.addAction(self.undoAction)
         editMenu.addAction(self.redoAction)
         editMenu.addSeparator()
-        editMenu.addAction(self.selectAllAction)
+        editMenu.addAction(self.cutAction)
         editMenu.addAction(self.copyAction)
         editMenu.addAction(self.pasteAction)
-        editMenu.addAction(self.cutAction)
+        editMenu.addSeparator()
+        editMenu.addAction(self.selectAllAction)
 
-        # Stamp Menu
+        # Stamp
         stampMenu = self._tr(menuBar.addMenu(""), "setTitle", "&Stamp")
         stampMenu.addAction(self.newStampAction)
         stampMenu.addAction(self.newCatalogRichTextStampAction)
+        stampMenu.addSeparator()
         stampMenu.addAction(self.newRichTextStampAction)
         stampMenu.addAction(self.newCustomStampAction)
+        stampMenu.addSeparator()
         stampMenu.addAction(self.editStampAction)
 
-        # Alignment Menu
+        # Align
         alignMenu = self._tr(menuBar.addMenu(""), "setTitle", "Align")
         alignMenu.addAction(self.alignLeftAction)
         alignMenu.addAction(self.alignRightAction)
         alignMenu.addAction(self.alignTopAction)
         alignMenu.addAction(self.alignBottomAction)
+        alignMenu.addSeparator()
         alignMenu.addAction(self.centerHorizontallyAction)
         alignMenu.addAction(self.centerVerticallyAction)
-        alignMenu.addAction(self.distributeVerticallyAction)
+        alignMenu.addSeparator()
         alignMenu.addAction(self.distributeHorizontallyAction)
+        alignMenu.addAction(self.distributeVerticallyAction)
         alignMenu.addSeparator()
         alignMenu.addAction(self.autoArrangeAction)
 
-        # Page Menu
+        # Pages
         pageMenu = self._tr(menuBar.addMenu(""), "setTitle", "Pages")
         pageMenu.addAction(self.newPageAction)
         pageMenu.addAction(self.changePageSetupAction)
-        pageMenu.addAction(self.albumInfoAction)
-        pageMenu.addAction(self.deletePageAction)
-        pageMenu.addAction(self.deletePageObjectsAction)
-        pageMenu.addAction(self.drawGridAction)
-        pageMenu.addAction(self.deleteAlbumAction)
+        pageMenu.addSeparator()
         pageMenu.addAction(self.changeBorderCurrentAction)
         pageMenu.addAction(self.changeBorderAllAction)
-        pageMenu.addSeparator()
+        pageMenu.addAction(self.drawGridAction)
         pageMenu.addAction(self.reorderPagesAction)
+        pageMenu.addSeparator()
+        pageMenu.addAction(self.deletePageObjectsAction)
+        pageMenu.addAction(self.deletePageAction)
+        pageMenu.addSeparator()
+        pageMenu.addAction(self.albumInfoAction)
+        pageMenu.addAction(self.deleteAlbumAction)
 
-        # Objects Menu
+        # Objects
         objectMenu = self._tr(menuBar.addMenu(""), "setTitle", "Objects")
         objectMenu.addAction(self.newTextAction)
         objectMenu.addAction(self.newRichTextAction)
         objectMenu.addAction(self.newImageAction)
-        #objectMenu.addAction(self.newBorderAction)
+        objectMenu.addSeparator()
         objectMenu.addAction(self.newCopyRightAction)
         objectMenu.addAction(self.newCopyRightAllPagesAction)
         objectMenu.addAction(self.newPageNbrAction)
@@ -378,13 +465,15 @@ class Window(QMainWindow):
         objectMenu.addAction(self.newYearToPageAction)
         objectMenu.addAction(self.newYearToAllPagesAction)
 
-        # Config Menu
-        configMenu = self._tr(menuBar.addMenu(""), "setTitle", "&Config")
+        # Configuration
+        configMenu = self._tr(menuBar.addMenu(""), "setTitle", "&Configuration")
         configMenu.addAction(self.setupAppAction)
+        self._createLanguageMenu(configMenu)
 
-        # Help Menu
+        # Help
         helpMenu = self._tr(menuBar.addMenu(""), "setTitle", "&Help")
         helpMenu.addAction(self.helpContentAction)
+        helpMenu.addSeparator()
         helpMenu.addAction(self.aboutAction)
 
         # Zoom selector combo box in menu bar
@@ -396,7 +485,7 @@ class Window(QMainWindow):
         # Status bar zoom display widget
         self.statusFileLabel = QLabel(_("No album loaded"), self)
         self.statusPageFormatLabel = QLabel("", self)
-        self.statusZoomLabel = QLabel("Zoom: 100%", self)
+        self.statusZoomLabel = QLabel(_("Zoom: {percent}%").format(percent=100), self)
 
         # Bottom Left: addWidget() places items on the left side
         self.statusBar().addWidget(self.statusFileLabel, 1)
@@ -412,6 +501,7 @@ class Window(QMainWindow):
                 self.statusPageFormatLabel):
             if scene:
                 fmt = getattr(scene, 'paper_format', 'A4')
+                fmt = _("Letter") if fmt == "Letter" else fmt
                 orient = _("Portrait") if scene.pageType == "portrait" else _("Landscape")
                 self.statusPageFormatLabel.setText(f"{fmt} - {orient}")
             else:
@@ -480,7 +570,7 @@ class Window(QMainWindow):
         # Check if the C++ QLabel is still alive
         if hasattr(self, 'statusZoomLabel') and self.statusZoomLabel is not None:
             if not sip.isdeleted(self.statusZoomLabel):
-                self.statusZoomLabel.setText(f"Zoom: {percent_val}%")
+                self.statusZoomLabel.setText(_("Zoom: {percent}%").format(percent=percent_val))
 
         # Check if the C++ QComboBox is still alive
         if hasattr(self, 'zoomCombo') and self.zoomCombo is not None:
@@ -505,246 +595,176 @@ class Window(QMainWindow):
     def _createActions(self):
         """Define QAction instances for menus and toolbars."""
         self.newAction = QAction(self)
-        self._tr(self.newAction, "setText", "&New")
-        self.newAction.setIcon(self._get_icon("new.png"))
+        self._tr(self.newAction, "setText", "&New Album")
 
         self.openAction = self._tr(QAction(self), "setText", "&Open...")
-        self.openAction.setIcon(self._get_icon("open.png"))
         self.openAction.setObjectName("actionOpen")
 
         self.saveAction = self._tr(QAction(self), "setText", "&Save")
-        self.saveAction.setIcon(self._get_icon("save.png"))
         self.saveAction.setObjectName("actionSave")
         self.saveAction.setShortcut(QKeySequence.StandardKey.Save)
 
         self.saveAsAction = self._tr(QAction(self), "setText", "Save &As...")
-        self.saveAsAction.setIcon(self._get_icon("saveas.png"))
         self.saveAsAction.setObjectName("actionSaveAs")
         self.saveAsAction.setShortcut(QKeySequence.StandardKey.SaveAs)
 
         self.openAction.setShortcut(QKeySequence.StandardKey.Open)
 
-        self.printAction = self._tr(QAction(self), "setText", "&Print all pages...")
-        self.printAction.setIcon(self._get_icon("print.png"))
+        self.printAction = self._tr(QAction(self), "setText", "All Pages to PDF...")
         self.printAction.setObjectName("printAction")
 
-        self.printPreviewAllPagesAction = self._tr(QAction(self), "setText", "&Print preview all pages...")
-        self.printPreviewAllPagesAction.setIcon(self._get_icon("printprev.png"))
+        self.printPreviewAllPagesAction = self._tr(QAction(self), "setText", "Preview of All Pages...")
         self.printPreviewAllPagesAction.setObjectName("printPreviewAllPagesAction")
 
-        self.printPreviewCurrentPageAction = self._tr(QAction(self), "setText", "&Print preview current page...")
-        self.printPreviewCurrentPageAction.setIcon(self._get_icon("printprev.png"))
+        self.printPreviewCurrentPageAction = self._tr(QAction(self), "setText", "Preview of the Current Page...")
         self.printPreviewCurrentPageAction.setObjectName("printPreviewCurrentPageAction")
 
-        self.printPDFAction = self._tr(QAction(self), "setText", "&Print current to PDF...")
-        self.printPDFAction.setIcon(self._get_icon("pdf.png"))
+        self.printPDFAction = self._tr(QAction(self), "setText", "Current Page to PDF...")
         self.printPDFAction.setObjectName("printPDFAction")
 
-        self.exitAction = self._tr(QAction(self), "setText", "&Exit")
-        self.exitAction.setIcon(self._get_icon("exit.png"))
+        self.exitAction = self._tr(QAction(self), "setText", "&Quit")
         self.exitAction.setObjectName("exitAction")
 
         self.copyAction = self._tr(QAction(self), "setText", "&Copy")
-        self.copyAction.setIcon(self._get_icon("copy.png"))
 
         self.pasteAction = self._tr(QAction(self), "setText", "&Paste")
-        self.pasteAction.setIcon(self._get_icon("paste.png"))
 
         self.cutAction = self._tr(QAction(self), "setText", "C&ut")
-        self.cutAction.setIcon(self._get_icon("cut.png"))
 
-        self.newStampAction = self._tr(QAction(self), "setText", "New Stamp ...")
-        self.newCustomStampAction = self._tr(QAction(self), "setText", "New Custom Stamp ...")
-        self.newCustomStampAction.setIcon(self._get_icon("stamp_custom.png"))
-        self.editStampAction = self._tr(QAction(self), "setText", "Edit Current Stamp ...")
-        self.newStampAction.setIcon(self._get_icon("stamp.png"))
+        self.newStampAction = self._tr(QAction(self), "setText", "New Stamp from the Catalogue...")
+        self.newCustomStampAction = self._tr(QAction(self), "setText", "New Custom Stamp...")
+        self.editStampAction = self._tr(QAction(self), "setText", "Edit the Stamp...")
 
-        self.newRichTextStampAction = self._tr(QAction(self), "setText", "New Rich Text Stamp ...")
-        self.newRichTextStampAction.setIcon(self._get_icon("stamp_custom.png"))
+        self.newRichTextStampAction = self._tr(QAction(self), "setText", "New Rich Text Stamp...")
         self.newRichTextStampAction.triggered.connect(self.createNewRichTextStamp)
 
-        self.newCatalogRichTextStampAction = self._tr(QAction(self), "setText", "New Catalog Rich Text Stamp...")
-        self.newCatalogRichTextStampAction.setIcon(self._get_icon("stamp.png"))
+        self.newCatalogRichTextStampAction = self._tr(QAction(self), "setText", "New Rich Text Stamp from the Catalogue...")
         self.newCatalogRichTextStampAction.triggered.connect(self.createNewCatalogRichTextStamp)
 
-        self.newPageAction = self._tr(QAction(self), "setText", "New Page ...")
-        self.newPageAction.setIcon(self._get_icon("page.png"))
+        self.newPageAction = self._tr(QAction(self), "setText", "New Page...")
 
-        self.deletePageAction = self._tr(QAction(self), "setText", "Delete Page ...")
-        self.deletePageAction.setIcon(self._get_icon("delete_page.png"))
+        self.deletePageAction = self._tr(QAction(self), "setText", "Delete the Page...")
 
-        self.deletePageObjectsAction = self._tr(QAction(self), "setText", "Delete Page Objects...")
-        self.deletePageObjectsAction.setIcon(self._get_icon("clear_page.png"))
+        self.deletePageObjectsAction = self._tr(QAction(self), "setText", "Clear the Page...")
 
-        self.drawGridAction = self._tr(QAction(self), "setText", "Grid on/off")
-        self.drawGridAction.setIcon(self._get_icon("grid.png"))
+        self.drawGridAction = self._tr(QAction(self), "setText", "Grid")
 
-        self.deleteAlbumAction = self._tr(QAction(self), "setText", "Delete Album ...")
-        self.deleteAlbumAction.setIcon(self._get_icon("trash.png"))
+        self.deleteAlbumAction = self._tr(QAction(self), "setText", "Delete the Album...")
 
-        self.newTextAction = self._tr(QAction(self), "setText", "New text ...")
-        self.newTextAction.setIcon(self._get_icon("text.png"))
+        self.newTextAction = self._tr(QAction(self), "setText", "New Text...")
 
-        self.newRichTextAction = self._tr(QAction(self), "setText", "New Rich Text ...")
-        self.newRichTextAction.setIcon(self._get_icon("rich_text.png"))
+        self.newRichTextAction = self._tr(QAction(self), "setText", "New Rich Text...")
 
-        self.newImageAction = self._tr(QAction(self), "setText", "New Image ...")
-        self.newImageAction.setIcon(self._get_icon("image.png"))
+        self.newImageAction = self._tr(QAction(self), "setText", "New Image...")
 
-        self.newCopyRightAction = self._tr(QAction(self), "setText", "New copyright")
-        self.newCopyRightAction.setIcon(self._get_icon("copyright.png"))
+        self.newCopyRightAction = self._tr(QAction(self), "setText", "Copyright")
 
-        self.newCopyRightAllPagesAction = self._tr(QAction(self), "setText", "New copyright all pages")
-        self.newCopyRightAllPagesAction.setIcon(self._get_icon("page_copyright.png"))
+        self.newCopyRightAllPagesAction = self._tr(QAction(self), "setText", "Copyright on All Pages")
 
-        self.albumInfoAction = self._tr(QAction(self), "setText", "Current album info...")
-        self.albumInfoAction.setIcon(self._get_icon("about.png"))
+        self.albumInfoAction = self._tr(QAction(self), "setText", "Album Information...")
         self.albumInfoAction.triggered.connect(self.showAlbumInfo)
 
-        self.newPageNbrAction = self._tr(QAction(self), "setText", "New page nbr")
-        self.newPageNbrAction.setIcon(self._get_icon("number.png"))
+        self.newPageNbrAction = self._tr(QAction(self), "setText", "Page Number")
 
-        self.newPageNbrAllPagesAction = self._tr(QAction(self), "setText", "New page nbr all pages")
-        self.newPageNbrAllPagesAction.setIcon(self._get_icon("number.png"))
+        self.newPageNbrAllPagesAction = self._tr(QAction(self), "setText", "Page Number on All Pages")
 
-        self.newYearToPageAction = self._tr(QAction(self), "setText", "Add year to page")
-        self.newYearToPageAction.setIcon(self._get_icon("add_year.png"))
+        self.newYearToPageAction = self._tr(QAction(self), "setText", "Year")
 
-        self.newYearToAllPagesAction = self._tr(QAction(self), "setText", "Add year to all pages")
+        self.newYearToAllPagesAction = self._tr(QAction(self), "setText", "Year on All Pages")
 
         self.alignLeftAction = self._tr(QAction(self), "setText", "Align Left")
-        self.alignLeftAction.setIcon(self._get_icon("align_left.png"))
 
         self.alignRightAction = self._tr(QAction(self), "setText", "Align Right")
-        self.alignRightAction.setIcon(self._get_icon("align_right.png"))
 
         self.alignTopAction = self._tr(QAction(self), "setText", "Align Top")
-        self.alignTopAction.setIcon(self._get_icon("align_top.png"))
 
         self.alignBottomAction = self._tr(QAction(self), "setText", "Align Bottom")
-        self.alignBottomAction.setIcon(self._get_icon("align_bottom.png"))
 
         self.distributeVerticallyAction = self._tr(QAction(self), "setText", "Distribute Vertically")
-        self.distributeVerticallyAction.setIcon(self._get_icon("distribute_vertical.png"))
 
         self.distributeHorizontallyAction = self._tr(QAction(self), "setText", "Distribute Horizontally")
-        self.distributeHorizontallyAction.setIcon(self._get_icon("distribute_horiz.png"))
 
         self.centerHorizontallyAction = self._tr(QAction(self), "setText", "Center Horizontally")
-        self.centerHorizontallyAction.setIcon(self._get_icon("center_horizontal.png"))
 
         self.centerVerticallyAction = self._tr(QAction(self), "setText", "Center Vertically")
-        self.centerVerticallyAction.setIcon(self._get_icon("center_vertical.png"))
 
-        self.setupAppAction = self._tr(QAction(self), "setText", "Setup application")
-        self.setupAppAction.setIcon(self._get_icon("config.png"))
+        self.setupAppAction = self._tr(QAction(self), "setText", "Settings...")
 
-        self.helpContentAction = self._tr(QAction(self), "setText", "&Help Content")
-        self.helpContentAction.setIcon(self._get_icon("manual.svg.png"))
+        self.helpContentAction = self._tr(QAction(self), "setText", "User Manual")
 
-        self.aboutAction = self._tr(QAction(self), "setText", "&About")
-        self.aboutAction.setIcon(self._get_icon("about.png"))
+        self.aboutAction = self._tr(QAction(self), "setText", "About Stamp Album")
 
         self.undoAction = self._tr(QAction(self), "setText", "&Undo")
         self.undoAction.setShortcut(QKeySequence.StandardKey.Undo)
-        self.undoAction.setIcon(self._get_icon("undo.png"))
         self.undoAction.triggered.connect(self.undo)
 
         self.redoAction = self._tr(QAction(self), "setText", "&Redo")
         self.redoAction.setShortcut(QKeySequence.StandardKey.Redo)
-        self.redoAction.setIcon(self._get_icon("redo.png"))
         self.redoAction.triggered.connect(self.redo)
 
-        self.autoArrangeAction = self._tr(QAction(self), "setText", "Auto-arrange Stamps")
-        self.autoArrangeAction.setIcon(self._get_icon("auto_arrange.png"))
+        self.autoArrangeAction = self._tr(QAction(self), "setText", "Automatic Layout")
 
         self.selectAllAction = self._tr(QAction(self), "setText", "Select &All")
         self.selectAllAction.setShortcut(QKeySequence.StandardKey.SelectAll)
         self.selectAllAction.triggered.connect(self.selectAll)
 
-        self.reorderPagesAction = self._tr(QAction(self), "setText", "Thundnails...")
-        self.reorderPagesAction.setIcon(self._get_icon("thumbnails.png"))
+        self.reorderPagesAction = self._tr(QAction(self), "setText", "Page Thumbnails...")
         self.reorderPagesAction.triggered.connect(self.openThumbnails)
 
-        self.changeBorderCurrentAction = self._tr(QAction(self), "setText", "Change current page border")
-        self.changeBorderCurrentAction.setIcon(self._get_icon("border.png"))
+        self.changeBorderCurrentAction = self._tr(QAction(self), "setText", "Page Border...")
 
-        self.changeBorderAllAction = self._tr(QAction(self), "setText", "Change page bordure (all pages)")
-        self.changeBorderAllAction.setIcon(self._get_icon("border_all.png"))
+        self.changeBorderAllAction = self._tr(QAction(self), "setText", "Border of All Pages...")
 
-        self.importAlbumEasyAction = self._tr(QAction(self), "setText", "Import AlbumEasy...")
-        self.importAlbumEasyAction.setIcon(self._get_icon("open.png"))
+        self.importAlbumEasyAction = self._tr(QAction(self), "setText", "Import an AlbumEasy Album...")
 
         self.importExcelAlbumAction = self._tr(QAction(self), "setText", "Import Excel album (.xls)...")
-        self.importExcelAlbumAction.setIcon(self._get_icon("open.png"))
 
-        self.changePageSetupAction = self._tr(QAction(self), "setText", "Current page setup...")
-        self.changePageSetupAction.setIcon(self._get_icon("page.png"))
+        self.changePageSetupAction = self._tr(QAction(self), "setText", "Page Setup...")
         self.changePageSetupAction.triggered.connect(self.changeCurrentPageSetup)
 
 
 
+    def _addToolBar(self, name: str, msgid: str, actions):
+        """One toolbar per menu, 24 px icons, in the order of the menus."""
+        bar = QToolBar(self)
+        bar.setObjectName(name)
+        bar.setIconSize(TOOLBAR_SIZE)
+        self._tr(bar, "setWindowTitle", msgid)
+        for act in actions:
+            if act is None:
+                bar.addSeparator()
+            else:
+                bar.addAction(act)
+        self.addToolBar(bar)
+        return bar
+
     def _createToolBars(self):
-        """Construct application toolbars."""
-        fileToolBar = self.addToolBar("File")
-        fileToolBar.addAction(self.newAction)
-        fileToolBar.addAction(self.openAction)
-        fileToolBar.addAction(self.saveAction)
-        fileToolBar.addAction(self.printPDFAction)
-        fileToolBar.addAction(self.printPreviewAllPagesAction)
-        fileToolBar.addAction(self.printPreviewCurrentPageAction)
-        fileToolBar.addAction(self.exitAction)
-
-        editToolBar = QToolBar("Edit", self)
-        editToolBar.addAction(self.copyAction)
-        editToolBar.addAction(self.pasteAction)
-        editToolBar.addAction(self.cutAction)
-        self.addToolBar(editToolBar)
-
-        pageToolBar = QToolBar("Page", self)
-        pageToolBar.addAction(self.newPageAction)
-        pageToolBar.addAction(self.deletePageAction)
-        pageToolBar.addAction(self.deletePageObjectsAction)
-        pageToolBar.addAction(self.drawGridAction)
-        pageToolBar.addAction(self.deleteAlbumAction)
-        # Inside _createToolBars (under pageToolBar) :
-        pageToolBar.addAction(self.reorderPagesAction)
-        pageToolBar.addAction(self.changeBorderCurrentAction)
-        pageToolBar.addAction(self.changeBorderAllAction)
-        self.addToolBar(pageToolBar)
-
-        alignToolBar = QToolBar("Align", self)
-        alignToolBar.addAction(self.alignLeftAction)
-        alignToolBar.addAction(self.alignRightAction)
-        alignToolBar.addAction(self.alignTopAction)
-        alignToolBar.addAction(self.alignBottomAction)
-        alignToolBar.addAction(self.distributeVerticallyAction)
-        alignToolBar.addAction(self.distributeHorizontallyAction)
-        alignToolBar.addAction(self.centerHorizontallyAction)
-        alignToolBar.addAction(self.centerVerticallyAction)
-        alignToolBar.addAction(self.autoArrangeAction)
-        self.addToolBar(alignToolBar)
+        """Construct application toolbars (first row: File, Edit, Stamp; second row:
+        Objects, Align, Pages, Help and the zoom)."""
+        self._addToolBar("fileToolBar", "File", [
+            self.newAction, self.openAction, self.saveAction, None,
+            self.printPreviewCurrentPageAction, self.printPreviewAllPagesAction, self.printPDFAction, self.printAction,
+            None, self.exitAction])
+        self._addToolBar("editToolBar", "Edit", [
+            self.undoAction, self.redoAction, None, self.cutAction, self.copyAction, self.pasteAction])
+        self._addToolBar("stampToolBar", "Stamp", [
+            self.newStampAction, self.newCatalogRichTextStampAction, self.newRichTextStampAction,
+            self.newCustomStampAction, None, self.editStampAction])
         self.addToolBarBreak()
+        self._addToolBar("objectToolBar", "Objects", [self.newTextAction, self.newRichTextAction, self.newImageAction])
+        self._addToolBar("alignToolBar", "Align", [
+            self.alignLeftAction, self.alignRightAction, self.alignTopAction, self.alignBottomAction, None,
+            self.centerHorizontallyAction, self.centerVerticallyAction, None,
+            self.distributeHorizontallyAction, self.distributeVerticallyAction, None, self.autoArrangeAction])
+        # "Delete the Album" stays in the Pages menu only: too heavy for a toolbar button
+        self._addToolBar("pageToolBar", "Pages", [
+            self.newPageAction, None, self.changeBorderCurrentAction, self.changeBorderAllAction,
+            self.drawGridAction, self.reorderPagesAction, None, self.deletePageObjectsAction, self.deletePageAction])
+        self._addToolBar("helpToolBar", "Help", [self.setupAppAction, self.helpContentAction, self.aboutAction])
 
-        stampToolBar = QToolBar("Stamp", self)
-        stampToolBar.addAction(self.newStampAction)
-        stampToolBar.addAction(self.newCatalogRichTextStampAction)
-        stampToolBar.addAction(self.newCustomStampAction)
-        stampToolBar.addAction(self.newRichTextStampAction)
-        self.addToolBar(stampToolBar)
-
-        objectToolBar = QToolBar("Objects", self)
-        objectToolBar.addAction(self.newTextAction)
-        objectToolBar.addAction(self.newRichTextAction)
-        self.addToolBar(objectToolBar)
-
-        helpToolBar = QToolBar("Help", self)
-        helpToolBar.addAction(self.helpContentAction)
-        helpToolBar.addAction(self.aboutAction)
-        helpToolBar.addAction(self.setupAppAction)
-        self.addToolBar(helpToolBar)
-
-        zoomToolBar = QToolBar("Zoom", self)
+        zoomToolBar = QToolBar(self)
+        zoomToolBar.setObjectName("zoomToolBar")
+        self._tr(zoomToolBar, "setWindowTitle", "Zoom")
         zoomToolBar.addWidget(self.zoomCombo)
         self.addToolBar(zoomToolBar)
 
@@ -2640,7 +2660,7 @@ class Window(QMainWindow):
             lines += ["  • {0} ({1}x)".format(c, n) for c, n in sorted(report["unsupported"].items())]
         if report["notes"]:
             lines.append("")
-            lines += ["  • " + n for n in report["notes"]]
+            lines += ["  • " + str(n) for n in report["notes"]]
         QMessageBox.information(self, _("Import AlbumEasy"), "\n".join(lines))
 
     def importExcelAlbum(self):
@@ -2717,7 +2737,7 @@ class Window(QMainWindow):
             lines.append(_("{n} stamp(s) without image.").format(n=report["no_image"]))
         if report["warnings"]:
             lines.append("")
-            lines += ["  • " + w.replace("\n", " ") for w in report["warnings"]]
+            lines += ["  • " + str(w).replace("\n", " ") for w in report["warnings"]]
         lines.append("")
         lines.append(_("Use File > Save to store the converted album as a .sta file."))
         QMessageBox.information(self, _("Import Excel album"), "\n".join(lines))

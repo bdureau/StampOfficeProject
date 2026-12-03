@@ -28,6 +28,8 @@ from UndoCommands import AddItemCommand, DeleteItemsCommand, MoveCommand, EditTe
 
 _ = translator('Page')   # follows live language changes
 
+UNDO_LIMIT = 100   # steps kept in each page's undo history
+
 
 def undoable_move(text):
     """
@@ -62,6 +64,7 @@ class Page(QGraphicsScene):
 
         # Undo/Redo history stack for the current page scene
         self.undoStack = QUndoStack(self)
+        self.undoStack.setUndoLimit(UNDO_LIMIT)   # bounded: each step can hold stamp photos
         self.mouse_press_positions = {}
 
         if not paper_format:

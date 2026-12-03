@@ -25,6 +25,8 @@
 * **Ownership Tracking:**
   * Track status (*Not Owned*, *Owned*, *Manco/Wanted*, *Ordered*), conditions (*MNH \*\**, *MH \**, *Cancelled*, *On Cover*), quantities, purchase prices, and custom notes.
 * **Excel Mancolist Generation:**
+  * **Statistics** (Tools > Statistics...): progress against the whole catalogue, owned / missing / wanted / ordered stamps, copies, total purchase price, split by condition and progress by stamp type.
+  * Printable **PDF mancolist** (A4 landscape, headings repeated on every page, page numbers).
   * Export styled, auto-formatted `.xlsx` Excel spreadsheets of missing or wanted stamps for any active collection using `openpyxl` (a clear message is shown when the file is open in Excel).
 
 ---

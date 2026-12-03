@@ -395,3 +395,36 @@ msgstr "{dpi} dpi est la valeur par défaut des appareils photo et des écrans, 
 
 msgid "Size estimated for a scan at {dpi} dpi."
 msgstr "Taille estimée pour une numérisation à {dpi} dpi."
+
+msgid "C&onversion"
+msgstr "C&onversion"
+
+msgid "&Configuration"
+msgstr "&Configuration"
+
+msgid "Language"
+msgstr "Langue"
+
+msgid "Source Folder..."
+msgstr "Dossier source…"
+
+msgid "Destination Folder..."
+msgstr "Dossier de destination…"
+
+msgid "&Quit"
+msgstr "&Quitter"
+
+msgid "Convert the Picture (or the Selection)"
+msgstr "Convertir l'image (ou la sélection)"
+
+msgid "Settings..."
+msgstr "Paramètres…"
+
+msgid "User Manual"
+msgstr "Manuel utilisateur"
+
+msgid "File"
+msgstr "Fichier"
+
+msgid "Help"
+msgstr "Aide"

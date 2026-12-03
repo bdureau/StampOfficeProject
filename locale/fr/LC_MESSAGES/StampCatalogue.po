@@ -60,7 +60,7 @@ msgstr "StampCatalogue - Gestion de collection"
 
 #: StampCatalogue.py:389
 msgid "New Collection..."
-msgstr "Nouvelle Collection..."
+msgstr "Nouvelle collection…"
 
 #: StampCatalogue.py:390
 msgid "Create a new collection"
@@ -72,7 +72,7 @@ msgstr "Effacer Collection"
 
 #: StampCatalogue.py:396
 msgid "Delete current collection"
-msgstr "Effacer Collection Courante"
+msgstr "Supprimer la collection en cours"
 
 #: StampCatalogue.py:401
 msgid "Export Mancolist (Excel)"
@@ -80,11 +80,11 @@ msgstr "Exporter Mancoliste (Excel)"
 
 #: StampCatalogue.py:402
 msgid "Export missing stamps to Excel"
-msgstr "Exporter sous Excel les timbres manquant"
+msgstr "Exporter sous Excel les timbres manquants"
 
 #: StampCatalogue.py:407
 msgid "Settings..."
-msgstr "Configuration..."
+msgstr "Paramètres…"
 
 #: StampCatalogue.py:408
 msgid "Configure application settings"
@@ -104,7 +104,7 @@ msgstr "A propos"
 
 #: StampCatalogue.py:420 StampCatalogue.py:634
 msgid "About StampCatalogue"
-msgstr "A propos de StampCatalogue"
+msgstr "À propos de StampCatalogue"
 
 #: StampCatalogue.py:425
 msgid "Quit"
@@ -120,7 +120,7 @@ msgstr "&Collection"
 
 #: StampCatalogue.py:442
 msgid "&Tools"
-msgstr "Outils"
+msgstr "&Outils"
 
 #: StampCatalogue.py:446
 msgid "&Configuration"
@@ -128,7 +128,7 @@ msgstr "&Configuration"
 
 #: StampCatalogue.py:450
 msgid "&Help"
-msgstr "Aide"
+msgstr "&Aide"
 
 #: StampCatalogue.py:456
 msgid "Main Toolbar"
@@ -413,7 +413,7 @@ msgid "Restore a Backup"
 msgstr "Restaurer une sauvegarde"
 
 msgid "Restore a Backup..."
-msgstr "Restaurer une sauvegarde..."
+msgstr "Restaurer une sauvegarde…"
 
 msgid "Replace your collections by a backup"
 msgstr "Remplacer vos collections par une sauvegarde"
@@ -452,3 +452,111 @@ msgstr ""
 
 msgid "The catalogue of '{country}' could not be opened:"
 msgstr "Le catalogue « {country} » n'a pas pu être ouvert :"
+
+msgid "Collection Statistics"
+msgstr "Statistiques de la collection"
+
+msgid "Figures"
+msgstr "Chiffres"
+
+msgid "Progress by type"
+msgstr "Avancement par type"
+
+msgid "Stamps in the catalogue:"
+msgstr "Timbres du catalogue :"
+
+msgid "Owned:"
+msgstr "Possédés :"
+
+msgid "Missing:"
+msgstr "Manquants :"
+
+msgid "Manco (Wanted):"
+msgstr "Manco (recherchés) :"
+
+msgid "Ordered:"
+msgstr "Commandés :"
+
+msgid "Copies owned (quantity):"
+msgstr "Exemplaires possédés (quantité) :"
+
+msgid "Total purchase price:"
+msgstr "Prix d'achat total :"
+
+msgid "Progress"
+msgstr "Avancement"
+
+msgid "{percent} of the catalogue"
+msgstr "{percent} du catalogue"
+
+msgid "Saved stamps no longer in the catalogue:"
+msgstr "Timbres enregistrés absents du catalogue :"
+
+msgid "(no type)"
+msgstr "(sans type)"
+
+msgid "{condition}:"
+msgstr "{condition} :"
+
+msgid "{count} stamp(s)"
+msgstr "{count} timbre(s)"
+
+msgid "The PDF file is empty."
+msgstr "Le fichier PDF est vide."
+
+msgid "Open the PDF"
+msgstr "Ouvrir le PDF"
+
+msgid "Select a collection first."
+msgstr "Choisissez d'abord une collection."
+
+msgid "PDF Files"
+msgstr "Fichiers PDF"
+
+msgid "Mancolist: {name}"
+msgstr "Mancoliste : {name}"
+
+msgid "The file could not be written: it is probably open in another program. Close it and try again, or choose another name."
+msgstr "Le fichier n'a pas pu être écrit : il est probablement ouvert dans un autre programme. Fermez-le et réessayez, ou choisissez un autre nom."
+
+msgid "Export Mancolist (PDF)"
+msgstr "Exporter Mancoliste (PDF)"
+
+msgid "Export missing stamps to a printable PDF file"
+msgstr "Exporter les timbres manquants dans un fichier PDF imprimable"
+
+msgid "Statistics..."
+msgstr "Statistiques…"
+
+msgid "Figures and progress of the current collection"
+msgstr "Chiffres et avancement de la collection en cours"
+
+msgid "Delete the Collection..."
+msgstr "Supprimer la collection…"
+
+msgid "Back Up the Collections..."
+msgstr "Sauvegarder les collections…"
+
+msgid "&Quit"
+msgstr "&Quitter"
+
+msgid "Export the Mancolist to Excel..."
+msgstr "Exporter la mancoliste en Excel…"
+
+msgid "Export the Mancolist to PDF..."
+msgstr "Exporter la mancoliste en PDF…"
+
+msgid "&File"
+msgstr "&Fichier"
+
+msgid "Language"
+msgstr "Langue"
+
+msgid "File"
+msgstr "Fichier"
+
+msgid "Tools"
+msgstr "Outils"
+
+msgid "Help"
+msgstr "Aide"

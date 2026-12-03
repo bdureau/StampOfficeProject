@@ -83,3 +83,6 @@ msgstr "Confirmer"
 #: PageDlg.py:121
 msgid "Cancel"
 msgstr "Annuler"
+
+msgid "Letter"
+msgstr "Lettre US"

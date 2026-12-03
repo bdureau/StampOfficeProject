@@ -38,7 +38,7 @@ msgstr ""
 
 #: MainWindow.py:181 MainWindow.py:445
 msgid "&Save"
-msgstr "&Sauvegarder"
+msgstr "&Enregistrer"
 
 #: MainWindow.py:184
 msgid "&Don't Save"
@@ -54,7 +54,7 @@ msgstr "&Fichier"
 
 #: MainWindow.py:138
 msgid "&Edit"
-msgstr "&Editer"
+msgstr "&Édition"
 
 #: MainWindow.py:148
 msgid "&Stamp"
@@ -98,11 +98,7 @@ msgstr "&Nouveau"
 
 #: MainWindow.py:194
 msgid "&Open..."
-msgstr "&Ouvrir..."
-
-#: MainWindow.py:201
-msgid "&Save"
-msgstr "&Sauvegarder"
+msgstr "&Ouvrir…"
 
 #: MainWindow.py:208
 msgid "&Print all pages..."
@@ -214,15 +210,15 @@ msgstr "Ajouter l'année sur toutes les pages"
 
 #: MainWindow.py:293
 msgid "Align Left"
-msgstr "Aligner à Gauche"
+msgstr "Aligner à gauche"
 
 #: MainWindow.py:298
 msgid "Align Right"
-msgstr "Aligner à Droite"
+msgstr "Aligner à droite"
 
 #: MainWindow.py:303
 msgid "Align Top"
-msgstr "Aligner en Haut"
+msgstr "Aligner en haut"
 
 #: MainWindow.py:308
 msgid "Align Bottom"
@@ -230,19 +226,19 @@ msgstr "Aligner en bas"
 
 #: MainWindow.py:313
 msgid "Distribute Vertically"
-msgstr "Distribuer Verticalement"
+msgstr "Répartir verticalement"
 
 #: MainWindow.py:318
 msgid "Distribute Horizontally"
-msgstr "Distribuer Horizontallement"
+msgstr "Répartir horizontalement"
 
 #: MainWindow.py:323
 msgid "Center Horizontally"
-msgstr "Centrer Horizontallement"
+msgstr "Centrer horizontalement"
 
 #: MainWindow.py:328
 msgid "Center Vertically"
-msgstr "Centrer Verticallement"
+msgstr "Centrer verticalement"
 
 #: MainWindow.py:334
 msgid "Setup application"
@@ -270,7 +266,7 @@ msgstr "Mise en page auto"
 
 #: MainWindow.py:448
 msgid "Select &All"
-msgstr "Selectionner tout"
+msgstr "Tout &sélectionner"
 
 #: MainWindow.py:463
 msgid "Thundnails..."
@@ -422,7 +418,7 @@ msgstr ""
 
 #: MainWindow.py:890
 msgid "About Stamp Album"
-msgstr "A propos de Stamp Album"
+msgstr "À propos de Stamp Album"
 
 #: MainWindow.py:891
 msgid ""
@@ -444,10 +440,10 @@ msgid "Recent albums"
 msgstr "Albums récents"
 
 msgid "Save &As..."
-msgstr "Enregistrer &sous..."
+msgstr "Enregistrer &sous…"
 
 msgid "Import Excel album (.xls)..."
-msgstr "Importer un album Excel (.xls)..."
+msgstr "Importer un album Excel (.xls)…"
 
 msgid "Clear list"
 msgstr "Effacer la liste"
@@ -544,3 +540,135 @@ msgstr "Le fichier n'a pas pu être mis à la corbeille :"
 
 msgid "{n} page(s) saved in the PDF file:"
 msgstr "{n} page(s) enregistrée(s) dans le fichier PDF :"
+
+msgid "Letter"
+msgstr "Lettre US"
+
+msgid "Zoom: {percent}%"
+msgstr "Zoom : {percent} %"
+
+msgid "&Configuration"
+msgstr "&Configuration"
+
+msgid "Language"
+msgstr "Langue"
+
+msgid "File"
+msgstr "Fichier"
+
+msgid "Edit"
+msgstr "Édition"
+
+msgid "Stamp"
+msgstr "Timbre"
+
+msgid "Zoom"
+msgstr "Zoom"
+
+msgid "&New Album"
+msgstr "&Nouvel album"
+
+msgid "Import an AlbumEasy Album..."
+msgstr "Importer un album AlbumEasy…"
+
+msgid "Preview of the Current Page..."
+msgstr "Aperçu de la page courante…"
+
+msgid "Preview of All Pages..."
+msgstr "Aperçu de toutes les pages…"
+
+msgid "Current Page to PDF..."
+msgstr "Page courante en PDF…"
+
+msgid "All Pages to PDF..."
+msgstr "Toutes les pages en PDF…"
+
+msgid "&Quit"
+msgstr "&Quitter"
+
+msgid "New Stamp from the Catalogue..."
+msgstr "Nouveau timbre du catalogue…"
+
+msgid "New Rich Text Stamp from the Catalogue..."
+msgstr "Nouveau timbre enrichi du catalogue…"
+
+msgid "New Rich Text Stamp..."
+msgstr "Nouveau timbre enrichi…"
+
+msgid "New Custom Stamp..."
+msgstr "Nouveau timbre personnalisé…"
+
+msgid "Edit the Stamp..."
+msgstr "Modifier le timbre…"
+
+msgid "Automatic Layout"
+msgstr "Disposition automatique"
+
+msgid "New Page..."
+msgstr "Nouvelle page…"
+
+msgid "Page Setup..."
+msgstr "Mise en page de la page…"
+
+msgid "Page Border..."
+msgstr "Bordure de la page…"
+
+msgid "Border of All Pages..."
+msgstr "Bordure de toutes les pages…"
+
+msgid "Grid"
+msgstr "Grille"
+
+msgid "Page Thumbnails..."
+msgstr "Mosaïque des pages…"
+
+msgid "Clear the Page..."
+msgstr "Vider la page…"
+
+msgid "Delete the Page..."
+msgstr "Supprimer la page…"
+
+msgid "Album Information..."
+msgstr "Informations sur l'album…"
+
+msgid "Delete the Album..."
+msgstr "Supprimer l'album…"
+
+msgid "New Text..."
+msgstr "Nouveau texte…"
+
+msgid "New Rich Text..."
+msgstr "Nouveau texte enrichi…"
+
+msgid "New Image..."
+msgstr "Nouvelle image…"
+
+msgid "Copyright"
+msgstr "Copyright"
+
+msgid "Copyright on All Pages"
+msgstr "Copyright sur toutes les pages"
+
+msgid "Page Number"
+msgstr "Numéro de page"
+
+msgid "Page Number on All Pages"
+msgstr "Numéro sur toutes les pages"
+
+msgid "Year"
+msgstr "Année"
+
+msgid "Year on All Pages"
+msgstr "Année sur toutes les pages"
+
+msgid "Settings..."
+msgstr "Paramètres…"
+
+msgid "User Manual"
+msgstr "Manuel utilisateur"
+
+msgid "Settings"
+msgstr "Paramètres"
+
+msgid "The settings could not be saved:"
+msgstr "Les réglages n'ont pas pu être enregistrés :"
