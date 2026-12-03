@@ -7,19 +7,14 @@ operating system, total page count, and stamp count).
 Author: Boris du Reau
 """
 
-import gettext
-from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QDialog, QFormLayout, QVBoxLayout, QLineEdit,
     QLabel, QDialogButtonBox, QComboBox
 )
-from AppLanguage import get_language
+from AppLanguage import translator
 
 # Setup gettext localization for album info dialog
-gettext.find("AlbumInfoDlg")
-translate = gettext.translation('AlbumInfoDlg', localedir='locale', languages=[get_language()], fallback=True)
-translate.install()
-_ = translate.gettext
+_ = translator('AlbumInfoDlg')   # follows live language changes
 
 
 class AlbumInfoDlg(QDialog):

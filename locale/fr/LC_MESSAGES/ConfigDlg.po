@@ -11,7 +11,7 @@ msgstr ""
 "Language-Team: \n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=cp1252\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: pygettext.py 1.5\n"
 "X-Generator: Poedit 3.2\n"
@@ -34,7 +34,7 @@ msgstr "Grecque (Encoches)"
 
 #: ConfigDlg.py:64
 msgid "Dentelle (Philately)"
-msgstr "Dentelle (PhilatÈlie)"
+msgstr "Dentelle (Philat√©lie)"
 
 #: ConfigDlg.py:78
 msgid "Left"
@@ -54,7 +54,7 @@ msgstr "Annuler"
 
 #: ConfigDlg.py:55
 msgid "Default Copyright:"
-msgstr "Copyright par dÈfaut:"
+msgstr "Copyright par d√©faut:"
 
 #: ConfigDlg.py:87
 msgid "Language:"
@@ -78,13 +78,18 @@ msgstr "Position marge:"
 
 #: ConfigDlg.py:90
 msgid "Default Font:"
-msgstr "Police par dÈfaut:"
+msgstr "Police par d√©faut:"
 
 #: ConfigDlg.py:57
 msgid "Default Country:"
-msgstr "Pays par dÈfaut:"
+msgstr "Pays par d√©faut:"
 
 #: ConfigDlg.py:87
 msgid "Default Database:"
-msgstr "Base de DonnÈes par dÈfaut:"
+msgstr "Base de Donn√©es par d√©faut:"
 
+msgid "Disabled"
+msgstr "D√©sactiv√©e"
+
+msgid "Automatic save:"
+msgstr "Sauvegarde automatique :"

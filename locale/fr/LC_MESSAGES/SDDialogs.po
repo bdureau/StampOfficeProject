@@ -14,7 +14,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: pygettext.py 1.5\n"
 
-
 #: SDDialogs.py:29
 msgid "Database Information"
 msgstr "Information Base"
@@ -82,4 +81,3 @@ msgstr "ex: Monaco, Belgique..."
 #: SDDialogs.py:133
 msgid "Country / DB Name:"
 msgstr "Pays / Nom Base:"
-

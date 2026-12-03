@@ -11,14 +11,14 @@ msgstr ""
 "Language-Team: \n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=cp1252\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: pygettext.py 1.5\n"
 "X-Generator: Poedit 3.2\n"
 
 #: StampDlg.py:27
 msgid "Create new stamp"
-msgstr "Créer timbre"
+msgstr "CrÃ©er timbre"
 
 #: StampDlg.py:39
 msgid "Pochette type"
@@ -26,11 +26,11 @@ msgstr "Type de pochette"
 
 #: StampDlg.py:49
 msgid "Years:"
-msgstr "Années:"
+msgstr "AnnÃ©es:"
 
 #: StampDlg.py:64
 msgid "Stamp nbr:"
-msgstr "Numéro timbre:"
+msgstr "NumÃ©ro timbre:"
 
 #: StampDlg.py:113
 msgid "Use description 1"
@@ -50,7 +50,7 @@ msgstr "Pas de description"
 
 #: StampDlg.py:120
 msgid "Select the description to use:"
-msgstr "Choisir la description à utiliser:"
+msgstr "Choisir la description Ã  utiliser:"
 
 #: StampDlg.py:136
 msgid "Stamp type:"
@@ -70,7 +70,7 @@ msgstr "Hauteur:"
 
 #: StampDlg.py:140
 msgid "Year:"
-msgstr "Année:"
+msgstr "AnnÃ©e:"
 
 #: StampDlg.py:141
 msgid "Value:"
@@ -86,11 +86,11 @@ msgstr "Description du timbre 2:"
 
 #: StampDlg.py:153
 msgid "&Create"
-msgstr "&Créer"
+msgstr "&CrÃ©er"
 
 #: StampDlg.py:186
 msgid "&Create from size"
-msgstr "Créer taille"
+msgstr "CrÃ©er taille"
 
 #: StampDlg.py:157
 msgid "&Done"
@@ -102,7 +102,7 @@ msgstr "Pas de base"
 
 #: StampDlg.py:227
 msgid "No country database was found in the 'Databases' folder."
-msgstr "Pas de base pays trouvée dans le dossier 'Database'"
+msgstr "Pas de base pays trouvÃ©e dans le dossier 'Database'"
 
 #: StampDlg.py:237 StampDlg.py:457
 msgid "Database error"
@@ -114,5 +114,4 @@ msgstr "Taille invalide"
 
 #: StampDlg.py:647
 msgid "Width and height must be numbers (mm)."
-msgstr "Largeur et hauteur doivent être des entiers (mm)"
-
+msgstr "Largeur et hauteur doivent Ãªtre des entiers (mm)"

@@ -1,3 +1,4 @@
+#
 msgid ""
 msgstr ""
 "Project-Id-Version: StampAlbum 1.0\n"
@@ -64,7 +65,7 @@ msgid "No database"
 msgstr "Aucune base de données"
 
 msgid "No country database was found in 'Databases'."
-msgstr "Aucune base pays n\'a été trouvée dans le dossier \'Databases\'."
+msgstr "Aucune base pays n'a été trouvée dans le dossier 'Databases'."
 
 msgid "Database error"
 msgstr "Erreur de base de données"

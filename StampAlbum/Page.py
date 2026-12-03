@@ -7,8 +7,7 @@ decorations, borders, rich text items, undo stack history, and print preview.
 Author: Boris du Reau
 """
 import functools
-import gettext
-from AppLanguage import get_language
+from AppLanguage import translator
 from SAAppPaths import get_config_value
 from ResizablePixmapItem import ResizablePixmapItem
 from PyQt6.QtCore import Qt, QRectF, QMarginsF
@@ -25,12 +24,9 @@ from Stamp import Stamp
 from EditStampDlg import EditStampDlg
 from PageBorder import PageBorder
 from PyQt6.QtGui import QUndoStack
-from UndoCommands import AddItemCommand, DeleteItemsCommand, MoveCommand
+from UndoCommands import AddItemCommand, DeleteItemsCommand, MoveCommand, EditTextCommand, text_item_state
 
-gettext.find("PageDlg")
-translate = gettext.translation('PageDlg', localedir='locale', languages=[get_language()], fallback=True)
-translate.install()
-_ = translate.gettext
+_ = translator('Page')   # follows live language changes
 
 
 def undoable_move(text):
@@ -76,13 +72,13 @@ class Page(QGraphicsScene):
         # Load margin settings from parameters or configuration
         if margin_size_mm is None:
             try:
-                margin_size_mm = float(get_config_value('margin size', "19"))
+                margin_size_mm = float(get_config_value('margin_size', "19"))
             except ValueError:
                 margin_size_mm = 19.0
         self.margin_size_mm = margin_size_mm
 
         if margin_position is None:
-            margin_position = get_config_value('margin position', "left").lower()
+            margin_position = get_config_value('margin_position', "left").lower()
         self.margin_position = margin_position
 
         if self.paper_format == "Letter":
@@ -181,7 +177,7 @@ class Page(QGraphicsScene):
 
     def get_configured_paper_format(self) -> str:
         """Read default paper format from configuration file."""
-        return get_config_value('paper format', "A4")
+        return get_config_value('paper_format', "A4")
 
     def apply_page_layout(self, printer):
         """
@@ -261,7 +257,7 @@ class Page(QGraphicsScene):
 
     def get_configured_border_style(self) -> str:
         """Read default border style from configuration file."""
-        return get_config_value('type encadrement', PageBorder.STYLE_TRIPLE)
+        return get_config_value('border_style', PageBorder.STYLE_TRIPLE)
 
     def addBorder(self, boxWidth, boxHeight, margin_left, margin_right, margin_top, margin_bottom, style=None):
         """Add a decorative border to the page using PageBorder class."""
@@ -286,7 +282,7 @@ class Page(QGraphicsScene):
 
         # If no font is specified, load default font from configuration
         if font is None:
-            default_font_family = get_config_value('default font', 'Arial')
+            default_font_family = get_config_value('default_font', 'Arial')
             font = QFont(default_font_family, 10)  # Apply configured font family
 
         textLabel.setFont(font)
@@ -318,7 +314,7 @@ class Page(QGraphicsScene):
         if html_content:
             text_item.setHtml(html_content)
         else:
-            default_font_family = get_config_value('default font', 'Sans-Serif')
+            default_font_family = get_config_value('default_font', 'Sans-Serif')
             text_item.setHtml(
                 f"<p style='font-family:{default_font_family}; font-size:12pt;'>Double-click to edit rich text...</p>"
             )
@@ -349,7 +345,10 @@ class Page(QGraphicsScene):
             lang = getattr(self, "album_language", "fr")
             dlg = RichTextDlg(item, album_language=lang)
             if dlg.exec() == 1:
+                old_state = text_item_state(item)
                 item.setHtml(dlg.get_html())
+                # Undoable, and marks the album as modified
+                self.undoStack.push(EditTextCommand(item, old_state, _("Edit Rich Text")))
         except Exception as e:
             print(f"Error editing rich text: {e}")
 
@@ -440,6 +439,7 @@ class Page(QGraphicsScene):
         dlg = TextDlg(item)
         res = dlg.exec()
         if res == 1:
+            old_state = text_item_state(item)
             text = dlg.eTXT.toPlainText()
             font = dlg.eTXT.font()
             item.setPlainText(text)
@@ -461,6 +461,8 @@ class Page(QGraphicsScene):
 
             item.setFlags(QGraphicsTextItem.GraphicsItemFlag.ItemIsMovable |
                           QGraphicsTextItem.GraphicsItemFlag.ItemIsSelectable)
+            # Undoable, and marks the album as modified
+            self.undoStack.push(EditTextCommand(item, old_state, _("Edit Text")))
 
     def editStamp(self, stampItem):
         """Edit stamp group attributes using EditStampDlg."""

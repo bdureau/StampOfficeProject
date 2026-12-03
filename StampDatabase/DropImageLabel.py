@@ -6,17 +6,17 @@ for image files (JPG, PNG, WebP, BMP).
 """
 
 from pathlib import Path
-from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QLabel
 from PyQt6.QtGui import QDragEnterEvent, QDropEvent
 
 # Localization setup
 import gettext
+from SDAppPaths import get_locale_dir
 from SDAppLanguage import get_language
 
 gettext.find("StampDatabase")
 translate = gettext.translation(
-    'StampDatabase', localedir='locale', languages=[get_language()], fallback=True
+    'StampDatabase', localedir=str(get_locale_dir()), languages=[get_language()], fallback=True
 )
 translate.install()
 _ = translate.gettext

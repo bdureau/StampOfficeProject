@@ -6,19 +6,15 @@ grouped stamp items on a QGraphicsScene.
 
 Author: Boris du Reau
 """
-import gettext
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QGraphicsRectItem, QGraphicsTextItem, QGraphicsItemGroup, QGraphicsPixmapItem
 )
-from PyQt6.QtGui import QFont, QPen, QPixmap, QTextCursor, QTextBlockFormat
-from AppLanguage import get_language
+from PyQt6.QtGui import QPen, QPixmap, QTextCursor, QTextBlockFormat
+from AppLanguage import translator
 # Set up gettext localization
 
-gettext.find("Stamp")
-translate = gettext.translation('Stamp', localedir='locale', languages=[get_language()], fallback=True)
-translate.install()
-_ = translate.gettext
+_ = translator('Stamp')   # follows live language changes
 
 class Stamp:
     """Helper class providing methods to generate and modify stamp graphic groups."""
@@ -172,6 +168,7 @@ class Stamp:
             scene.addItemWithUndo(group, _("Add Stamp"))
         else:
             scene.addItem(group)
+        return group
 
     # Create stamp
     # this can be used for old version

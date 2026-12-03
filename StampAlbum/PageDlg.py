@@ -9,14 +9,10 @@ from PyQt6.QtGui import QPixmap
 from PageBorder import PageBorder
 from SAAppPaths import get_config_value
 
-import gettext
-from AppLanguage import get_language
+from AppLanguage import translator
 
 # Setup localization for page configuration dialog
-gettext.find("PageDlg")
-translate = gettext.translation('PageDlg', localedir='locale', languages=[get_language()], fallback=True)
-translate.install()
-_ = translate.gettext
+_ = translator('PageDlg')   # follows live language changes
 
 
 class PageDlg(QDialog):
@@ -70,22 +66,22 @@ class PageDlg(QDialog):
 
     def get_configured_border_style(self) -> str:
         """Retrieve default border style setting from configuration file."""
-        return get_config_value('type encadrement', PageBorder.STYLE_TRIPLE)
+        return get_config_value('border_style', PageBorder.STYLE_TRIPLE)
 
     def get_configured_paper_format(self) -> str:
         """Retrieve default paper format setting from configuration file."""
-        return get_config_value('paper format', "A4")
+        return get_config_value('paper_format', "A4")
 
     def get_configured_margin_size(self) -> float:
         """Retrieve default margin size in mm from configuration file."""
         try:
-            return float(get_config_value('margin size', "19"))
+            return float(get_config_value('margin_size', "19"))
         except ValueError:
             return 19.0
 
     def get_configured_margin_position(self) -> str:
         """Retrieve default margin position (left or right) from configuration file."""
-        return get_config_value('margin position', "left").lower()
+        return get_config_value('margin_position', "left").lower()
 
     def createDlg(self):
         """Construct dialog widgets, layouts, and input controls."""

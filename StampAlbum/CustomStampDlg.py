@@ -9,8 +9,6 @@ Author: Boris du Reau
 
 import sys
 from pathlib import Path
-import gettext
-from pathlib import Path
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QIcon, QPixmap, QDragEnterEvent, QDropEvent
 from PyQt6.QtWidgets import (
@@ -20,14 +18,11 @@ from PyQt6.QtWidgets import (
 )
 
 from Databases import DB
-from SAAppPaths import get_images_dir, list_countries
+from SAAppPaths import list_countries
 from Stamp import Stamp
-from AppLanguage import get_language
+from AppLanguage import translator
 
-gettext.find("CustomStampDlg")
-translate = gettext.translation('CustomStampDlg', localedir='locale', languages=[get_language()], fallback=True)
-translate.install()
-_ = translate.gettext
+_ = translator('CustomStampDlg')   # follows live language changes
 
 
 class DropImageLabel(QLabel):

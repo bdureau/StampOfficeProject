@@ -14,10 +14,9 @@ Date: 2026-11-01
 """
 import configparser
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
-    QComboBox, QSpinBox, QDialogButtonBox, QGroupBox
+    QDialog, QVBoxLayout, QFormLayout, QComboBox,
+    QSpinBox, QDialogButtonBox, QGroupBox
 )
-from PyQt6.QtCore import Qt
 
 
 class SPConfigDialog(QDialog):

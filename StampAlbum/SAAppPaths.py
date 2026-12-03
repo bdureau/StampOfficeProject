@@ -9,17 +9,12 @@ Compatible with PyInstaller/cx_Freeze frozen executables (sys.frozen).
 Author: Boris du Reau
 """
 import configparser
+
+import ConfigFile
 import sys
 from pathlib import Path
 
 CONFIG_FILE_NAME = "stamp_album.cfg"
-
-
-def get_app_dir_old() -> Path:
-    """Application directory (the directory containing the executable if frozen)."""
-    if getattr(sys, 'frozen', False):
-        return Path(sys.executable).resolve().parent
-    return Path(__file__).resolve().parent
 
 
 def get_app_dir() -> Path:
@@ -43,7 +38,8 @@ def get_app_dir() -> Path:
     return script_dir
 
 def get_config_path() -> Path:
-    return get_app_dir() / CONFIG_FILE_NAME
+    """stamp_album.cfg: application folder, or user settings folder if write-protected."""
+    return ConfigFile.config_path(get_app_dir(), CONFIG_FILE_NAME, "StampAlbum")
 
 
 def get_db_dir() -> Path:
@@ -62,32 +58,40 @@ def get_help_dir() -> Path:
     return get_app_dir() / "Help"
 
 
-CONFIG_ENCODING = "utf-8"
+def get_locale_dir() -> Path:
+    """Folder holding the gettext catalogues (locale/<lang>/LC_MESSAGES/*.mo).
+
+    Resolved from the application folder, never from the current working
+    directory, so translations load whatever folder the program is started from.
+    """
+    for candidate in (get_app_dir() / "locale", Path(__file__).resolve().parent / "locale"):
+        if candidate.is_dir():
+            return candidate
+    return get_app_dir() / "locale"
+
+
+# Earlier format of stamp_album.cfg ([CONF] section, keys with spaces) -> common format
+LEGACY_KEYS = {("CONF", old): new for old, new in {
+    "language": "language",
+    "database type": "db_type",
+    "copyright": "copyright",
+    "paper format": "paper_format",
+    "default country": "default_country",
+    "type encadrement": "border_style",
+    "default font": "default_font",
+    "margin size": "margin_size",
+    "margin position": "margin_position",
+    "autosave minutes": "autosave_minutes",
+}.items()}
+LEGACY_SECTIONS = {"RECENT": "Recent"}
+# Old option names still accepted by get_config_value()
+_OPTION_ALIASES = {old: new for (_section, old), new in LEGACY_KEYS.items()}
 
 
 def read_config_into(parser: configparser.RawConfigParser, path: Path = None) -> configparser.RawConfigParser:
-    """
-        Load configuration file content into the provided configparser instance.
-
-        The file is typically written in UTF-8, but legacy versions wrote it using
-        the Windows default codepage (cp1252, where '©' is the single byte 0xA9).
-        We try UTF-8 first, followed by cp1252: both encodings remain readable.
-    """
-    path = path or get_config_path()
-    if not path.exists():
-        return parser
-
-    for encoding in (CONFIG_ENCODING, "cp1252"):
-        try:
-            with open(path, "r", encoding=encoding) as f:
-                parser.read_file(f, source=str(path))
-            return parser
-        except UnicodeDecodeError:
-            parser.clear()
-    # Last resort fallback: never crash startup due to an unreadable character
-    with open(path, "r", encoding=CONFIG_ENCODING, errors="replace") as f:
-        parser.read_file(f, source=str(path))
-    return parser
+    """Load stamp_album.cfg into parser, in the common format (see ConfigFile.py);
+    files of earlier versions (UTF-8 or cp1252, [CONF] section) are converted in memory."""
+    return ConfigFile.read_into(parser, path or get_config_path(), LEGACY_KEYS, LEGACY_SECTIONS)
 
 
 def read_config() -> configparser.RawConfigParser:
@@ -95,17 +99,23 @@ def read_config() -> configparser.RawConfigParser:
     return read_config_into(configparser.RawConfigParser())
 
 
+def write_config(parser: configparser.RawConfigParser):
+    """Write stamp_album.cfg in the common format."""
+    ConfigFile.write(parser, get_config_path())
+
+
 def get_config_value(option: str, default: str = "") -> str:
-    """Return an option value from the [CONF] section, or the default value."""
+    """Value of a setting of the [General] section (old option names are accepted)."""
+    option = _OPTION_ALIASES.get(option, option)
     parser = read_config()
-    if parser.has_option('CONF', option):
-        return parser.get('CONF', option)
+    if parser.has_option(ConfigFile.SECTION, option):
+        return parser.get(ConfigFile.SECTION, option)
     return default
 
 
 def get_db_type() -> str:
-    """'sqlite' (default) or 'Access'."""
-    return get_config_value("database type", "sqlite")
+    """'sqlite' (default) or 'access'."""
+    return ConfigFile.normalize_db_type(get_config_value("db_type", "sqlite"))
 
 
 def get_db_extension(db_type: str = None) -> str:

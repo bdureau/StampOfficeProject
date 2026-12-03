@@ -8,8 +8,6 @@ them as autonomous RichTextStamp objects.
 Author: Boris du Reau
 """
 
-import gettext
-from pathlib import Path
 from PyQt6.QtCore import Qt
 from PyQt6 import QtGui
 from PyQt6.QtWidgets import (
@@ -25,13 +23,10 @@ from SAAppPaths import (
 )
 from Stamp import RichTextStamp
 from RichTextStampDlg import RichTextEditorWidget
-from AppLanguage import get_language
+from AppLanguage import translator
 
 # Setup gettext localization
-gettext.find("CatalogRichTextStampDlg")
-translate = gettext.translation('CatalogRichTextStampDlg', localedir='locale', languages=[get_language()], fallback=True)
-translate.install()
-_ = translate.gettext
+_ = translator('CatalogRichTextStampDlg')   # follows live language changes
 
 
 class CatalogRichTextStampDlg(QDialog):
@@ -55,7 +50,7 @@ class CatalogRichTextStampDlg(QDialog):
 
     def get_configured_country(self) -> str:
         """Read default country from configuration file."""
-        return get_config_value('default country', "France")
+        return get_config_value('default_country', "France")
 
     def _create_ui(self):
         # 1. Left Column: Mount boxes list from master DB
@@ -345,6 +340,11 @@ class CatalogRichTextStampDlg(QDialog):
                 self.pochetteList.setCurrentRow(0)
         else:
             self.pochetteList.setCurrentRow(0)
+
+        # Forget the previous stamp's picture (a stamp without a record must not
+        # receive the image of the stamp shown before)
+        self.fullPhotoPath = None
+        self.photo.clear()
 
         # Retrieve stamp database row
         retStampInfo = self.db.stampChanged(stampNbr, stampKey)

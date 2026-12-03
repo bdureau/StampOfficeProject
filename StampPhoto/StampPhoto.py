@@ -46,6 +46,7 @@ import fnmatch
 import gettext
 import configparser
 import unicodedata
+from typing import Optional
 from collections import Counter
 from pathlib import Path
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -70,7 +71,7 @@ CONFIG_FILE = "StampPhoto.cfg"
 APP_ICON_PNG = "StampPhoto.png"     # in the Images folder (../Images)
 APP_ICON_ICO = "StampPhoto.ico"     # next to StampPhoto.py / StampPhoto.exe (also used to build the .exe)
 APP_USER_MODEL_ID = "stampOffice.StampPhoto"
-GETTEXT_DOMAIN = "stampphoto"
+GETTEXT_DOMAIN = "StampPhoto"
 
 # Resolution assumed to estimate the size in mm when the file has none, or only
 # the 72/96 dpi that cameras and screens write by default (not a scan resolution)
@@ -679,7 +680,7 @@ class StampPhotoApp(QMainWindow):
         num = re.sub(r"[^\d]", "", text)
         return num if num else "auto"
 
-    def _get_forced_dpi(self) -> float | None:
+    def _get_forced_dpi(self) -> Optional[float]:
         """Return forced DPI as float, or None if in Auto mode."""
         val = self._current_forced_dpi_str()
         if val == "auto":
@@ -1284,6 +1285,11 @@ if __name__ == "__main__":
     if "--diag" in sys.argv:
         show_diagnostic(app)
         sys.exit(0)
+    # Unexpected errors: message + log (…/StampPhoto/error.log) instead of closing
+    import ErrorHandler
+    ErrorHandler.install("StampPhoto", get_locale_dir("ErrorHandler", "fr"))
     window = StampPhotoApp()
+    ErrorHandler.install("StampPhoto", get_locale_dir("ErrorHandler", window.current_lang),
+                         lambda: window.current_lang, window=window)
     window.show()
     sys.exit(app.exec())

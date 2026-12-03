@@ -1,3 +1,4 @@
+#
 msgid ""
 msgstr ""
 "Project-Id-Version: StampAlbum 1.0\n"
@@ -16,7 +17,7 @@ msgid "Picture:"
 msgstr "Image:"
 
 msgid "Drop image here"
-msgstr "Glisser l\'image ici"
+msgstr "Glisser l'image ici"
 
 msgid "&Browse picture..."
 msgstr "&Choisir une image..."
@@ -65,3 +66,12 @@ msgstr "Dimensions incorrectes"
 
 msgid "Width and height must be positive numbers (mm)."
 msgstr "La largeur et la hauteur doivent être des nombres positifs (mm)."
+
+msgid "Text Color"
+msgstr "Couleur du texte"
+
+msgid "Select Text Color"
+msgstr "Choisir la couleur du texte"
+
+msgid "Edit Rich Text Stamp"
+msgstr "Modifier le timbre en texte enrichi"

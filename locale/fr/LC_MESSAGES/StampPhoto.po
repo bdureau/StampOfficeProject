@@ -1,3 +1,4 @@
+#
 msgid ""
 msgstr ""
 "Project-Id-Version: StampPhoto 1.0\n"
@@ -172,8 +173,7 @@ msgstr "Échec du chargement de l'image."
 msgid "Image {current} / {total}"
 msgstr "Image {current} / {total}"
 
-#: StampPhoto.py:269
-#: StampPhoto.py:272
+#: StampPhoto.py:269 StampPhoto.py:272
 msgid "Warning"
 msgstr "Avertissement"
 
@@ -185,8 +185,7 @@ msgstr "Veuillez d'abord sélectionner un dossier source contenant des images."
 msgid "Please select a destination directory."
 msgstr "Veuillez sélectionner un dossier de destination."
 
-#: StampPhoto.py:280
-#: StampPhoto.py:297
+#: StampPhoto.py:280 StampPhoto.py:297
 msgid "Success"
 msgstr "Succès"
 
@@ -278,7 +277,7 @@ msgstr "Etes vous certain de vouloir quitter StampPhoto?"
 
 #: StampPhoto.py:685
 msgid "Picture information"
-msgstr "Information de l\'image"
+msgstr "Information de l'image"
 
 #: StampPhoto.py:686
 msgid "File size:"
@@ -302,4 +301,97 @@ msgstr "Taille estimée:"
 
 #: StampPhoto.py:705 StampPhoto.py:721
 msgid "Confirm Exit"
-msgstr "Confirmer la sortie de l\'application"
+msgstr "Confirmer la sortie de l'application"
+
+msgid "StampPhoto"
+msgstr "StampPhoto"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Maximum size of the longest side (px)"
+msgstr "Taille maximale du plus grand côté (px)"
+
+msgid "Folders"
+msgstr "Dossiers"
+
+msgid "Conversion"
+msgstr "Conversion"
+
+msgid "Tools"
+msgstr "Outils"
+
+msgid "Exit"
+msgstr "Quitter"
+
+msgid "Exit Application"
+msgstr "Quitter l'application"
+
+msgid "Search: beginning of the name..."
+msgstr "Recherche : début du nom..."
+
+msgid "Selects every picture whose name starts with this text (* and ? wildcards allowed)"
+msgstr "Sélectionne toutes les images dont le nom commence par ce texte (jokers * et ? acceptés)"
+
+msgid "Ctrl+click or Shift+click to select several pictures"
+msgstr "Ctrl+clic ou Maj+clic pour sélectionner plusieurs images"
+
+msgid "Preferences"
+msgstr "Préférences"
+
+msgid "User manual"
+msgstr "Manuel utilisateur"
+
+msgid "Force resolution:"
+msgstr "Forcer la résolution :"
+
+msgid "Auto (from file)"
+msgstr "Auto (selon le fichier)"
+
+msgid "unreadable or damaged picture"
+msgstr "image illisible ou endommagée"
+
+msgid "permission denied in the destination folder"
+msgstr "accès refusé dans le dossier de destination"
+
+msgid "not recorded in the file"
+msgstr "non indiquée dans le fichier"
+
+msgid "{size} KB"
+msgstr "{size} Ko"
+
+msgid "{n} pixels"
+msgstr "{n} pixels"
+
+msgid "{w} × {h} mm"
+msgstr "{w} × {h} mm"
+
+msgid "The file records no resolution."
+msgstr "Le fichier n'indique aucune résolution."
+
+msgid "Folder(s) not found: {folders}. Start StampPhoto with --diag for details."
+msgstr "Dossier(s) introuvable(s) : {folders}. Lancez StampPhoto avec --diag pour plus de détails."
+
+msgid "Size recalculated with forced resolution ({dpi} dpi)."
+msgstr "Taille recalculée avec la résolution forcée ({dpi} dpi)."
+
+msgid "{n} picture(s) starting with \"{pattern}\""
+msgstr "{n} image(s) commençant par « {pattern} »"
+
+msgid "No picture starts with \"{pattern}\""
+msgstr "Aucune image ne commence par « {pattern} »"
+
+msgid "{n} picture(s) selected"
+msgstr "{n} image(s) sélectionnée(s)"
+
+msgid "{dpi} dpi"
+msgstr "{dpi} dpi"
+
+msgid "{x} × {y} dpi"
+msgstr "{x} × {y} dpi"
+
+msgid "{dpi} dpi is the default value of cameras and screens, not a scan resolution."
+msgstr "{dpi} dpi est la valeur par défaut des appareils photo et des écrans, pas une résolution de numérisation."
+
+msgid "Size estimated for a scan at {dpi} dpi."
+msgstr "Taille estimée pour une numérisation à {dpi} dpi."

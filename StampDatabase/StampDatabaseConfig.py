@@ -12,11 +12,13 @@ from PyQt6.QtWidgets import (
 )
 
 import gettext
+from SDAppPaths import get_locale_dir, read_config_into
+import ConfigFile
 from SDAppLanguage import get_language
 
 gettext.find("StampDatabaseConfig")
 translate = gettext.translation(
-    'StampDatabaseConfig', localedir='locale', languages=[get_language()], fallback=True
+    'StampDatabaseConfig', localedir=str(get_locale_dir()), languages=[get_language()], fallback=True
 )
 translate.install()
 _ = translate.gettext
@@ -27,19 +29,19 @@ class AppConfigManager:
 
     def __init__(self, config_path: Path):
         self.config_path = config_path
-        self.config = configparser.ConfigParser()
+        self.config = configparser.RawConfigParser()
         self.language = "fr"
         self.db_type = "sqlite"
         self.last_country = ""
         self.load_config()
 
     def load_config(self):
-        if self.config_path.exists():
-            self.config.read(self.config_path, encoding='utf-8')
-            if 'General' in self.config:
-                self.language = self.config['General'].get('language', 'fr')
-                self.db_type = self.config['General'].get('db_type', 'sqlite')
-                self.last_country = self.config['General'].get('last_country', '')
+        # Common format (ConfigFile.py); files of earlier versions are converted
+        read_config_into(self.config, self.config_path)
+        general = self.config[ConfigFile.SECTION]
+        self.language = general.get('language', 'fr')
+        self.db_type = ConfigFile.normalize_db_type(general.get('db_type', 'sqlite'))
+        self.last_country = general.get('last_country', '')
 
     def save_config(self, language=None, db_type=None, last_country=None):
         if language is not None:
@@ -56,8 +58,7 @@ class AppConfigManager:
         self.config['General']['db_type'] = self.db_type
         self.config['General']['last_country'] = self.last_country
 
-        with open(self.config_path, 'w', encoding='utf-8') as f:
-            self.config.write(f)
+        ConfigFile.write(self.config, self.config_path)
 
 class ConfigDialog(QDialog):
     """Configuration dialog for language and database preferences."""

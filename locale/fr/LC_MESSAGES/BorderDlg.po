@@ -10,10 +10,9 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=cp1252\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: pygettext.py 1.5\n"
-
 
 #: BorderDlg.py:17
 msgid "Choose a border style"
@@ -21,7 +20,7 @@ msgstr "Choisir le type de bordure"
 
 #: BorderDlg.py:22
 msgid "Select the New border style :"
-msgstr "Choisir le nouveau style d\'encadrement:"
+msgstr "Choisir le nouveau style d'encadrement:"
 
 #: BorderDlg.py:26
 msgid "Triple (Classic)"

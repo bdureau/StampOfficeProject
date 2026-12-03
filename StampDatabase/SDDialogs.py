@@ -10,11 +10,12 @@ from PyQt6.QtWidgets import (
 )
 
 import gettext
+from SDAppPaths import get_locale_dir
 from SDAppLanguage import get_language
 
 gettext.find("SDDialogs")
 translate = gettext.translation(
-    'SDDialogs', localedir='locale', languages=[get_language()], fallback=True
+    'SDDialogs', localedir=str(get_locale_dir()), languages=[get_language()], fallback=True
 )
 translate.install()
 _ = translate.gettext

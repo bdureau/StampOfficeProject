@@ -19,10 +19,11 @@ from PyQt6.QtGui import QPixmap, QFont
 
 # Localization setup
 import gettext
+from SDAppPaths import get_locale_dir
 from SDAppLanguage import get_language
 
 gettext.find("SDAboutDlg")
-translate = gettext.translation('SDAboutDlg', localedir='locale', languages=[get_language()], fallback=True)
+translate = gettext.translation('SDAboutDlg', localedir=str(get_locale_dir()), languages=[get_language()], fallback=True)
 translate.install()
 _ = translate.gettext
 

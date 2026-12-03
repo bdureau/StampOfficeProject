@@ -7,7 +7,6 @@ with dedicated format editors for title, number, and nominal value.
 Author: Boris du Reau
 """
 import sys
-import gettext
 from PyQt6 import QtGui
 from pathlib import Path
 from PyQt6.QtCore import Qt, QSize
@@ -26,13 +25,10 @@ from SpellHighlighter import SpellHighlighter
 from Databases import DB
 from SAAppPaths import get_images_dir, get_config_value, list_countries
 from Stamp import RichTextStamp
-from AppLanguage import get_language
+from AppLanguage import translator
 
 # Setup gettext localization
-gettext.find("RichTextStampDlg")
-translate = gettext.translation('RichTextStampDlg', localedir='locale', languages=[get_language()], fallback=True)
-translate.install()
-_ = translate.gettext
+_ = translator('RichTextStampDlg')   # follows live language changes
 
 
 class DropImageLabel(QLabel):
@@ -93,7 +89,7 @@ class RichTextEditorWidget(QGroupBox):
         # Font family combo
         self.font_combo = QFontComboBox()
         self.font_combo.setMaximumWidth(140)
-        default_font_name = get_config_value('default font', 'Arial')
+        default_font_name = get_config_value('default_font', 'Arial')
         self.font_combo.setCurrentFont(QFont(default_font_name))
         self.font_combo.currentFontChanged.connect(self._set_font_family)
         toolbar.addWidget(self.font_combo)
@@ -355,7 +351,6 @@ class RichTextStampDlg(QDialog):
 
         # 3. Right column: Three dedicated live rich-text editors
         vbox_texts = QVBoxLayout()
-        lang = getattr(self.scene, "album_language", "fr") if self.scene else "fr"
         self.editor_desc = RichTextEditorWidget(_("Description (Title)"), default_font_size=10, editor_height=65)
         self.editor_nbr = RichTextEditorWidget(_("Stamp Number"), default_font_size=8, editor_height=45)
         self.editor_val = RichTextEditorWidget(_("Nominal Value"), default_font_size=8, editor_height=45)

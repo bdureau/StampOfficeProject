@@ -30,7 +30,7 @@ from PyQt6.QtGui import QPixmap, QIcon, QAction
 # Internal module imports
 import SCAppLanguage
 from SCAppLanguage import _, get_language
-from SCAppPaths import get_app_dir
+from SCAppPaths import get_app_dir, get_config_path
 from SCAboutDlg import SCAboutDlg
 from SCConfig import ConfigManager
 from SCDatabase import (CollectionManagerDB, CountryCatalogueDB, STATUS_LABELS, CONDITION_LABELS,
@@ -58,7 +58,7 @@ class MainWindow(QMainWindow):
             self.setWindowIcon(QtGui.QIcon('StampCatalogue.png'))
 
         # Load Configuration
-        self.config_manager = ConfigManager(self.base_dir / "StampCatalogue.cfg")
+        self.config_manager = ConfigManager(get_config_path())
 
         self.central_db = CollectionManagerDB(self.db_dir)
         self.country_db = None
@@ -680,7 +680,18 @@ class MainWindow(QMainWindow):
         if not file_path:
             return
 
-        export_mancolist_to_excel(file_path, mancolist)
+        try:
+            export_mancolist_to_excel(file_path, mancolist)
+        except PermissionError:
+            QMessageBox.warning(
+                self, _("Save Mancolist"),
+                _("The file could not be written: it is probably open in Excel. "
+                  "Close it and try again, or choose another name.") + f"\n{file_path}")
+            return
+        except OSError as e:
+            QMessageBox.critical(self, _("Save Mancolist"),
+                                 _("The file could not be written:") + f"\n{file_path}\n\n{e}")
+            return
         QMessageBox.information(self, _("Success"), f"{_('Mancolist exported successfully:')}\n{file_path}")
 
     def _clear_ui(self):
@@ -707,6 +718,11 @@ if __name__ == '__main__':
     app = QApplication(sys.argv)
     # Qt's own texts (Yes / No buttons of the message boxes...) in the configured language
     SCAppLanguage.install_qt_translator()
+    # Unexpected errors: message + log (…/StampCatalogue/error.log) instead of closing
+    import ErrorHandler
+    from SCAppPaths import get_locale_dir
+    ErrorHandler.install("StampCatalogue", get_locale_dir(), get_language)
     window = MainWindow()
+    ErrorHandler.set_window(window)
     window.show()
     sys.exit(app.exec())

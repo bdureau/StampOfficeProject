@@ -1,13 +1,12 @@
 """
 Main Window Module
 ------------------
-Contains the main application window ('Window') maddRichText(anaging menus, toolbars,
+Contains the main application window ('Window') managing menus, toolbars,
 tabbed page displays, actions, and file I/O operations (XML/gzip).
 
 Author: Boris du Reau
 """
 import sys
-import re
 from pathlib import Path
 from PyQt6 import sip
 from ResizablePixmapItem import ResizablePixmapItem
@@ -19,7 +18,7 @@ from PyQt6.QtWidgets import (
     QGridLayout, QMessageBox, QFileDialog, QComboBox,
     QLabel, QMainWindow, QMenu,
     QToolBar, QGraphicsTextItem, QPushButton,
-    QStatusBar, QTabWidget, QWidget, QApplication
+    QTabWidget, QWidget, QApplication
 )
 from PyQt6.QtGui import QBrush, QPainter, QPixmap, QFont, QTextCursor, QTextBlockFormat
 from PyQt6.QtPrintSupport import QPrintPreviewDialog, QPrinter
@@ -37,13 +36,19 @@ import xml.etree.ElementTree as ET
 from PageDlg import PageDlg
 
 from GraphicsView import GraphicsView
-import os, gzip
+import gzip
 from TextDlg import TextDlg
 
-import gettext
-from AppLanguage import get_language
+from AppLanguage import get_language, set_language, translator
 from PyQt6.QtGui import QAction, QIcon, QKeySequence, QDesktopServices
-from PyQt6.QtCore import QUrl
+from PyQt6.QtCore import QUrl, QTimer
+
+from AlbumFiles import (
+    normalize_album_path, write_album_file, write_autosave, remove_autosave,
+    list_autosaves, read_autosave_source, get_recent_albums, add_recent_album,
+    remove_recent_album, clear_recent_albums, DEFAULT_AUTOSAVE_MINUTES,
+)
+from SAAppPaths import get_config_value
 
 import platform
 from datetime import datetime
@@ -52,13 +57,20 @@ from AlbumInfoDlg import AlbumInfoDlg
 from RichTextStampDlg import RichTextStampDlg
 
 # Set up gettext localization
-gettext.find("MainWindow")
-translate = gettext.translation('MainWindow', localedir='locale', languages=[get_language()], fallback=True)
+_ = translator('MainWindow')   # follows live language changes
 
-translate.install()
-_ = translate.gettext
+FILE_FORMAT_VERSION = "1.0"   # unchanged: the optional additions below are ignored by older versions
 
-FILE_FORMAT_VERSION = "1.0"
+# Clipboard format: the album XML of the copied items
+CLIPBOARD_MIME_TYPE = "application/x-stampalbum-items"
+PASTE_OFFSET = 20.0
+
+
+def _to_int(text, default=0) -> int:
+    try:
+        return int(float(text))
+    except (TypeError, ValueError):
+        return default
 
 
 class Window(QMainWindow):
@@ -109,7 +121,12 @@ class Window(QMainWindow):
         # Connect tab switching to update zoom display
         self.tabs.currentChanged.connect(self.onTabChanged)
 
-        self.currentAlbumName = ""
+        self.currentAlbumName = ""      # full path of the album, with its .sta extension
+        self._restored_unsaved = False  # True after restoring an autosave, until saved
+        self._structure_modified = False  # pages added/removed/moved, page setup, album info
+
+        # Translated texts of menus/actions, re-applied on a live language change
+        self._i18n = []
 
         # Initialize UI elements and action bindings
         self._createActions()
@@ -123,13 +140,25 @@ class Window(QMainWindow):
         self.tabs.setMovable(True)
         # Connect tab moving signal to properly rename "Page 1, Page 2..."
         self.tabs.tabBar().tabMoved.connect(self.renameTabs)
+        self.tabs.tabBar().tabMoved.connect(lambda *_args: self._markModified())
         self.setCentralWidget(self.tabs)
+
+        self.updatePageFormatStatus()   # format of the first page in the status bar
+
+        # Periodic automatic recovery copy (see AlbumFiles.py)
+        self.autosaveTimer = QTimer(self)
+        self.autosaveTimer.timeout.connect(self.autosaveAlbum)
+        self._setupAutosave()
+        # Offer to restore a recovery copy once the window is displayed
+        QTimer.singleShot(0, self._checkAutosaveRecovery)
 
     def is_modified(self) -> bool:
         """
         Check if the currently active album has unsaved changes.
         Iterates over all tab scenes and checks if any QUndoStack is dirty.
         """
+        if self._restored_unsaved or self._structure_modified:
+            return True
         for i in range(self.tabs.count()):
             widget = self.tabs.widget(i)
             if hasattr(widget, 'view') and widget.view and widget.view.scene():
@@ -147,6 +176,37 @@ class Window(QMainWindow):
         # The [*] marker is required by Qt to display the modification indicator
         self.setWindowTitle(f"Stamp Album - {album_name}[*]")
         self.setWindowModified(self.is_modified())
+
+    def _tr(self, obj, setter: str, msgid: str):
+        """Give a widget or action its translated text and remember it, so that
+        retranslateUi() can switch it to another language while the program runs."""
+        getattr(obj, setter)(_(msgid))
+        self._i18n.append((obj, setter, msgid))
+        return obj
+
+    def retranslateUi(self):
+        """Apply the current interface language to the whole main window."""
+        alive = []
+        for obj, setter, msgid in self._i18n:
+            if sip.isdeleted(obj):
+                continue           # e.g. the button of a deleted page
+            getattr(obj, setter)(_(msgid))
+            alive.append((obj, setter, msgid))
+        self._i18n = alive
+        self.updateStatusFile(self.currentAlbumName)
+        self.updatePageFormatStatus()
+        self.update_window_title()
+
+    def applyLanguage(self, lang: str):
+        """Switch the interface language immediately (called after the configuration)."""
+        if set_language(lang):
+            self.retranslateUi()
+
+    def _markModified(self):
+        """Flag a change that is not recorded in a page undo stack
+        (pages added, deleted or reordered, page setup, album information)."""
+        self._structure_modified = True
+        self.update_window_title()
 
     def on_modification_changed(self, clean: bool = False):
         """Slot invoked whenever any page's undo stack cleanliness changes."""
@@ -195,7 +255,7 @@ class Window(QMainWindow):
 
         if choice == QMessageBox.StandardButton.Save:
             # Perform save operation and check if the user completed it
-            saved = self.saveAlbumToFile()
+            saved = self.saveAlbum()
             # If the user clicks 'Cancel' in the file save dialog
             return saved is not False and not self.is_modified()
 
@@ -243,13 +303,16 @@ class Window(QMainWindow):
         menuBar = self.menuBar()
 
         # File Menu
-        fileMenu = QMenu(_("&File"), self)
+        fileMenu = self._tr(QMenu(self), "setTitle", "&File")
         menuBar.addMenu(fileMenu)
         fileMenu.addAction(self.newAction)
         fileMenu.addAction(self.openAction)
+        self.recentMenu = self._tr(fileMenu.addMenu(""), "setTitle", "Recent albums")
+        self.recentMenu.aboutToShow.connect(self._populateRecentMenu)
         fileMenu.addAction(self.importAlbumEasyAction)
         fileMenu.addAction(self.importExcelAlbumAction)
         fileMenu.addAction(self.saveAction)
+        fileMenu.addAction(self.saveAsAction)
         fileMenu.addAction(self.printAction)
         fileMenu.addAction(self.printPreviewCurrentPageAction)
         fileMenu.addAction(self.printPreviewAllPagesAction)
@@ -257,7 +320,7 @@ class Window(QMainWindow):
         fileMenu.addAction(self.exitAction)
 
         # Edit Menu
-        editMenu = menuBar.addMenu(_("&Edit"))
+        editMenu = self._tr(menuBar.addMenu(""), "setTitle", "&Edit")
         editMenu.addAction(self.undoAction)
         editMenu.addAction(self.redoAction)
         editMenu.addSeparator()
@@ -267,7 +330,7 @@ class Window(QMainWindow):
         editMenu.addAction(self.cutAction)
 
         # Stamp Menu
-        stampMenu = menuBar.addMenu(_("&Stamp"))
+        stampMenu = self._tr(menuBar.addMenu(""), "setTitle", "&Stamp")
         stampMenu.addAction(self.newStampAction)
         stampMenu.addAction(self.newCatalogRichTextStampAction)
         stampMenu.addAction(self.newRichTextStampAction)
@@ -275,7 +338,7 @@ class Window(QMainWindow):
         stampMenu.addAction(self.editStampAction)
 
         # Alignment Menu
-        alignMenu = menuBar.addMenu(_("Align"))
+        alignMenu = self._tr(menuBar.addMenu(""), "setTitle", "Align")
         alignMenu.addAction(self.alignLeftAction)
         alignMenu.addAction(self.alignRightAction)
         alignMenu.addAction(self.alignTopAction)
@@ -288,7 +351,7 @@ class Window(QMainWindow):
         alignMenu.addAction(self.autoArrangeAction)
 
         # Page Menu
-        pageMenu = menuBar.addMenu(_("Pages"))
+        pageMenu = self._tr(menuBar.addMenu(""), "setTitle", "Pages")
         pageMenu.addAction(self.newPageAction)
         pageMenu.addAction(self.changePageSetupAction)
         pageMenu.addAction(self.albumInfoAction)
@@ -302,7 +365,7 @@ class Window(QMainWindow):
         pageMenu.addAction(self.reorderPagesAction)
 
         # Objects Menu
-        objectMenu = menuBar.addMenu(_("Objects"))
+        objectMenu = self._tr(menuBar.addMenu(""), "setTitle", "Objects")
         objectMenu.addAction(self.newTextAction)
         objectMenu.addAction(self.newRichTextAction)
         objectMenu.addAction(self.newImageAction)
@@ -315,11 +378,11 @@ class Window(QMainWindow):
         objectMenu.addAction(self.newYearToAllPagesAction)
 
         # Config Menu
-        configMenu = menuBar.addMenu(_("&Config"))
+        configMenu = self._tr(menuBar.addMenu(""), "setTitle", "&Config")
         configMenu.addAction(self.setupAppAction)
 
         # Help Menu
-        helpMenu = menuBar.addMenu(_("&Help"))
+        helpMenu = self._tr(menuBar.addMenu(""), "setTitle", "&Help")
         helpMenu.addAction(self.helpContentAction)
         helpMenu.addAction(self.aboutAction)
 
@@ -380,6 +443,7 @@ class Window(QMainWindow):
                 dlg.pageType, dlg.paperFormat, dlg.borderStyle,
                 margin_size_mm=dlg.marginSize, margin_position=dlg.marginPosition
             )
+            self._markModified()
             self.updatePageFormatStatus()
 
             # Refresh view rulers and viewport
@@ -440,172 +504,180 @@ class Window(QMainWindow):
     def _createActions(self):
         """Define QAction instances for menus and toolbars."""
         self.newAction = QAction(self)
-        self.newAction.setText(_("&New"))
+        self._tr(self.newAction, "setText", "&New")
         self.newAction.setIcon(self._get_icon("new.png"))
 
-        self.openAction = QAction(_("&Open..."), self)
+        self.openAction = self._tr(QAction(self), "setText", "&Open...")
         self.openAction.setIcon(self._get_icon("open.png"))
         self.openAction.setObjectName("actionOpen")
 
-        self.saveAction = QAction(_("&Save"), self)
+        self.saveAction = self._tr(QAction(self), "setText", "&Save")
         self.saveAction.setIcon(self._get_icon("save.png"))
         self.saveAction.setObjectName("actionSave")
+        self.saveAction.setShortcut(QKeySequence.StandardKey.Save)
 
-        self.printAction = QAction(_("&Print all pages..."), self)
+        self.saveAsAction = self._tr(QAction(self), "setText", "Save &As...")
+        self.saveAsAction.setIcon(self._get_icon("saveas.png"))
+        self.saveAsAction.setObjectName("actionSaveAs")
+        self.saveAsAction.setShortcut(QKeySequence.StandardKey.SaveAs)
+
+        self.openAction.setShortcut(QKeySequence.StandardKey.Open)
+
+        self.printAction = self._tr(QAction(self), "setText", "&Print all pages...")
         self.printAction.setIcon(self._get_icon("print.png"))
         self.printAction.setObjectName("printAction")
 
-        self.printPreviewAllPagesAction = QAction(_("&Print preview all pages..."), self)
+        self.printPreviewAllPagesAction = self._tr(QAction(self), "setText", "&Print preview all pages...")
         self.printPreviewAllPagesAction.setIcon(self._get_icon("printprev.png"))
         self.printPreviewAllPagesAction.setObjectName("printPreviewAllPagesAction")
 
-        self.printPreviewCurrentPageAction = QAction(_("&Print preview current page..."), self)
+        self.printPreviewCurrentPageAction = self._tr(QAction(self), "setText", "&Print preview current page...")
         self.printPreviewCurrentPageAction.setIcon(self._get_icon("printprev.png"))
         self.printPreviewCurrentPageAction.setObjectName("printPreviewCurrentPageAction")
 
-        self.printPDFAction = QAction(_("&Print current to PDF..."), self)
+        self.printPDFAction = self._tr(QAction(self), "setText", "&Print current to PDF...")
         self.printPDFAction.setIcon(self._get_icon("pdf.png"))
         self.printPDFAction.setObjectName("printPDFAction")
 
-        self.exitAction = QAction(_("&Exit"), self)
+        self.exitAction = self._tr(QAction(self), "setText", "&Exit")
         self.exitAction.setIcon(self._get_icon("exit.png"))
         self.exitAction.setObjectName("exitAction")
 
-        self.copyAction = QAction(_("&Copy"), self)
+        self.copyAction = self._tr(QAction(self), "setText", "&Copy")
         self.copyAction.setIcon(self._get_icon("copy.png"))
 
-        self.pasteAction = QAction(_("&Paste"), self)
+        self.pasteAction = self._tr(QAction(self), "setText", "&Paste")
         self.pasteAction.setIcon(self._get_icon("paste.png"))
 
-        self.cutAction = QAction(_("C&ut"), self)
+        self.cutAction = self._tr(QAction(self), "setText", "C&ut")
         self.cutAction.setIcon(self._get_icon("cut.png"))
 
-        self.newStampAction = QAction(_("New Stamp ..."), self)
-        self.newCustomStampAction = QAction(_("New Custom Stamp ..."), self)
+        self.newStampAction = self._tr(QAction(self), "setText", "New Stamp ...")
+        self.newCustomStampAction = self._tr(QAction(self), "setText", "New Custom Stamp ...")
         self.newCustomStampAction.setIcon(self._get_icon("stamp_custom.png"))
-        self.editStampAction = QAction(_("Edit Current Stamp ..."), self)
+        self.editStampAction = self._tr(QAction(self), "setText", "Edit Current Stamp ...")
         self.newStampAction.setIcon(self._get_icon("stamp.png"))
 
-        self.newRichTextStampAction = QAction(_("New Rich Text Stamp ..."), self)
+        self.newRichTextStampAction = self._tr(QAction(self), "setText", "New Rich Text Stamp ...")
         self.newRichTextStampAction.setIcon(self._get_icon("stamp_custom.png"))
         self.newRichTextStampAction.triggered.connect(self.createNewRichTextStamp)
 
-        self.newCatalogRichTextStampAction = QAction(_("New Catalog Rich Text Stamp..."), self)
+        self.newCatalogRichTextStampAction = self._tr(QAction(self), "setText", "New Catalog Rich Text Stamp...")
         self.newCatalogRichTextStampAction.setIcon(self._get_icon("stamp.png"))
         self.newCatalogRichTextStampAction.triggered.connect(self.createNewCatalogRichTextStamp)
 
-        self.newPageAction = QAction(_("New Page ..."), self)
+        self.newPageAction = self._tr(QAction(self), "setText", "New Page ...")
         self.newPageAction.setIcon(self._get_icon("page.png"))
 
-        self.deletePageAction = QAction(_("Delete Page ..."), self)
+        self.deletePageAction = self._tr(QAction(self), "setText", "Delete Page ...")
         self.deletePageAction.setIcon(self._get_icon("delete_page.png"))
 
-        self.deletePageObjectsAction = QAction(_("Delete Page Objects..."), self)
+        self.deletePageObjectsAction = self._tr(QAction(self), "setText", "Delete Page Objects...")
         self.deletePageObjectsAction.setIcon(self._get_icon("clear_page.png"))
 
-        self.drawGridAction = QAction(_("Grid on/off"), self)
+        self.drawGridAction = self._tr(QAction(self), "setText", "Grid on/off")
         self.drawGridAction.setIcon(self._get_icon("grid.png"))
 
-        self.deleteAlbumAction = QAction(_("Delete Album ..."), self)
+        self.deleteAlbumAction = self._tr(QAction(self), "setText", "Delete Album ...")
         self.deleteAlbumAction.setIcon(self._get_icon("trash.png"))
 
-        self.newTextAction = QAction(_("New text ..."), self)
+        self.newTextAction = self._tr(QAction(self), "setText", "New text ...")
         self.newTextAction.setIcon(self._get_icon("text.png"))
 
-        self.newRichTextAction = QAction(_("New Rich Text ..."), self)
+        self.newRichTextAction = self._tr(QAction(self), "setText", "New Rich Text ...")
         self.newRichTextAction.setIcon(self._get_icon("rich_text.png"))
 
-        self.newImageAction = QAction(_("New Image ..."), self)
+        self.newImageAction = self._tr(QAction(self), "setText", "New Image ...")
         self.newImageAction.setIcon(self._get_icon("image.png"))
 
-        self.newCopyRightAction = QAction(_("New copyright"), self)
+        self.newCopyRightAction = self._tr(QAction(self), "setText", "New copyright")
         self.newCopyRightAction.setIcon(self._get_icon("copyright.png"))
 
-        self.newCopyRightAllPagesAction = QAction(_("New copyright all pages"), self)
+        self.newCopyRightAllPagesAction = self._tr(QAction(self), "setText", "New copyright all pages")
         self.newCopyRightAllPagesAction.setIcon(self._get_icon("page_copyright.png"))
 
-        self.albumInfoAction = QAction(_("Current album info..."), self)
+        self.albumInfoAction = self._tr(QAction(self), "setText", "Current album info...")
         self.albumInfoAction.setIcon(self._get_icon("about.png"))
         self.albumInfoAction.triggered.connect(self.showAlbumInfo)
 
-        self.newPageNbrAction = QAction(_("New page nbr"), self)
+        self.newPageNbrAction = self._tr(QAction(self), "setText", "New page nbr")
         self.newPageNbrAction.setIcon(self._get_icon("number.png"))
 
-        self.newPageNbrAllPagesAction = QAction(_("New page nbr all pages"), self)
+        self.newPageNbrAllPagesAction = self._tr(QAction(self), "setText", "New page nbr all pages")
         self.newPageNbrAllPagesAction.setIcon(self._get_icon("number.png"))
 
-        self.newYearToPageAction = QAction(_("Add year to page"), self)
+        self.newYearToPageAction = self._tr(QAction(self), "setText", "Add year to page")
         self.newYearToPageAction.setIcon(self._get_icon("add_year.png"))
 
-        self.newYearToAllPagesAction = QAction(_("Add year to all pages"), self)
+        self.newYearToAllPagesAction = self._tr(QAction(self), "setText", "Add year to all pages")
 
-        self.alignLeftAction = QAction(_("Align Left"), self)
+        self.alignLeftAction = self._tr(QAction(self), "setText", "Align Left")
         self.alignLeftAction.setIcon(self._get_icon("align_left.png"))
 
-        self.alignRightAction = QAction(_("Align Right"), self)
+        self.alignRightAction = self._tr(QAction(self), "setText", "Align Right")
         self.alignRightAction.setIcon(self._get_icon("align_right.png"))
 
-        self.alignTopAction = QAction(_("Align Top"), self)
+        self.alignTopAction = self._tr(QAction(self), "setText", "Align Top")
         self.alignTopAction.setIcon(self._get_icon("align_top.png"))
 
-        self.alignBottomAction = QAction(_("Align Bottom"), self)
+        self.alignBottomAction = self._tr(QAction(self), "setText", "Align Bottom")
         self.alignBottomAction.setIcon(self._get_icon("align_bottom.png"))
 
-        self.distributeVerticallyAction = QAction(_("Distribute Vertically"), self)
+        self.distributeVerticallyAction = self._tr(QAction(self), "setText", "Distribute Vertically")
         self.distributeVerticallyAction.setIcon(self._get_icon("distribute_vertical.png"))
 
-        self.distributeHorizontallyAction = QAction(_("Distribute Horizontally"), self)
+        self.distributeHorizontallyAction = self._tr(QAction(self), "setText", "Distribute Horizontally")
         self.distributeHorizontallyAction.setIcon(self._get_icon("distribute_horiz.png"))
 
-        self.centerHorizontallyAction = QAction(_("Center Horizontally"), self)
+        self.centerHorizontallyAction = self._tr(QAction(self), "setText", "Center Horizontally")
         self.centerHorizontallyAction.setIcon(self._get_icon("center_horizontal.png"))
 
-        self.centerVerticallyAction = QAction(_("Center Vertically"), self)
+        self.centerVerticallyAction = self._tr(QAction(self), "setText", "Center Vertically")
         self.centerVerticallyAction.setIcon(self._get_icon("center_vertical.png"))
 
-        self.setupAppAction = QAction(_("Setup application"), self)
+        self.setupAppAction = self._tr(QAction(self), "setText", "Setup application")
         self.setupAppAction.setIcon(self._get_icon("config.png"))
 
-        self.helpContentAction = QAction(_("&Help Content"), self)
+        self.helpContentAction = self._tr(QAction(self), "setText", "&Help Content")
         self.helpContentAction.setIcon(self._get_icon("manual.svg.png"))
 
-        self.aboutAction = QAction(_("&About"), self)
+        self.aboutAction = self._tr(QAction(self), "setText", "&About")
         self.aboutAction.setIcon(self._get_icon("about.png"))
 
-        self.undoAction = QAction(_("&Undo"), self)
+        self.undoAction = self._tr(QAction(self), "setText", "&Undo")
         self.undoAction.setShortcut(QKeySequence.StandardKey.Undo)
         self.undoAction.setIcon(self._get_icon("undo.png"))
         self.undoAction.triggered.connect(self.undo)
 
-        self.redoAction = QAction(_("&Redo"), self)
+        self.redoAction = self._tr(QAction(self), "setText", "&Redo")
         self.redoAction.setShortcut(QKeySequence.StandardKey.Redo)
         self.redoAction.setIcon(self._get_icon("redo.png"))
         self.redoAction.triggered.connect(self.redo)
 
-        self.autoArrangeAction = QAction(_("Auto-arrange Stamps"), self)
+        self.autoArrangeAction = self._tr(QAction(self), "setText", "Auto-arrange Stamps")
         self.autoArrangeAction.setIcon(self._get_icon("auto_arrange.png"))
 
-        self.selectAllAction = QAction(_("Select &All"), self)
+        self.selectAllAction = self._tr(QAction(self), "setText", "Select &All")
         self.selectAllAction.setShortcut(QKeySequence.StandardKey.SelectAll)
         self.selectAllAction.triggered.connect(self.selectAll)
 
-        self.reorderPagesAction = QAction(_("Thundnails..."), self)
+        self.reorderPagesAction = self._tr(QAction(self), "setText", "Thundnails...")
         self.reorderPagesAction.setIcon(self._get_icon("thumbnails.png"))
         self.reorderPagesAction.triggered.connect(self.openThumbnails)
 
-        self.changeBorderCurrentAction = QAction(_("Change current page border"), self)
+        self.changeBorderCurrentAction = self._tr(QAction(self), "setText", "Change current page border")
         self.changeBorderCurrentAction.setIcon(self._get_icon("border.png"))
 
-        self.changeBorderAllAction = QAction(_("Change page bordure (all pages)"), self)
+        self.changeBorderAllAction = self._tr(QAction(self), "setText", "Change page bordure (all pages)")
         self.changeBorderAllAction.setIcon(self._get_icon("border_all.png"))
 
-        self.importAlbumEasyAction = QAction(_("Import AlbumEasy..."), self)
+        self.importAlbumEasyAction = self._tr(QAction(self), "setText", "Import AlbumEasy...")
         self.importAlbumEasyAction.setIcon(self._get_icon("open.png"))
 
-        self.importExcelAlbumAction = QAction(_("Import Excel album (.xls)..."), self)
+        self.importExcelAlbumAction = self._tr(QAction(self), "setText", "Import Excel album (.xls)...")
         self.importExcelAlbumAction.setIcon(self._get_icon("open.png"))
 
-        self.changePageSetupAction = QAction(_("Current page setup..."), self)
+        self.changePageSetupAction = self._tr(QAction(self), "setText", "Current page setup...")
         self.changePageSetupAction.setIcon(self._get_icon("page.png"))
         self.changePageSetupAction.triggered.connect(self.changeCurrentPageSetup)
 
@@ -679,7 +751,8 @@ class Window(QMainWindow):
         """Connect UI actions to their respective handler functions."""
         self.newAction.triggered.connect(self.newFile)
         self.openAction.triggered.connect(self.openAlbumFile)
-        self.saveAction.triggered.connect(self.saveAlbumToFile)
+        self.saveAction.triggered.connect(self.saveAlbum)
+        self.saveAsAction.triggered.connect(self.saveAlbumAs)
         self.printAction.triggered.connect(self.printAllPagesPDF)
         self.printPDFAction.triggered.connect(self.printPagePDF)
         self.printPreviewAllPagesAction.triggered.connect(self.printPreviewAllPages)
@@ -705,7 +778,7 @@ class Window(QMainWindow):
         self.newCustomStampAction.triggered.connect(self.createNewCustomStamp)
         self.editStampAction.triggered.connect(self.editStamp)
 
-        self.newPageAction.triggered.connect(self.newPage)
+        self.newPageAction.triggered.connect(self.newPageFromMenu)
         self.deletePageAction.triggered.connect(self.deleteCurrentPage)
         self.deletePageObjectsAction.triggered.connect(self.clearPageObjects)
         self.drawGridAction.triggered.connect(self.gridOnOff)
@@ -739,6 +812,8 @@ class Window(QMainWindow):
         If clean: close immediately without prompting.
         """
         if self.maybe_save():
+            self.autosaveTimer.stop()
+            remove_autosave(self.currentAlbumName)
             event.accept()
         else:
             event.ignore()
@@ -774,7 +849,10 @@ class Window(QMainWindow):
 
         dlg = AlbumInfoDlg(self.album_metadata, self)
         if dlg.exec() == 1:
+            previous = dict(self.album_metadata)
             self.album_metadata = dlg.get_metadata()
+            if self.album_metadata != previous:
+                self._markModified()
             new_lang = self.album_metadata.get("language", "fr")
 
             # Répercuter la langue sur toutes les scènes de l'album
@@ -838,6 +916,8 @@ class Window(QMainWindow):
         page.undoStack.cleanChanged.connect(self.on_modification_changed)
 
         view = GraphicsView(page)
+        view.copyHandler = self.copy      # Ctrl+C / Ctrl+V of the view use the album format
+        view.pasteHandler = self.paste
         view.scrollContentsBy(0, 0)
         view.zoomChanged.connect(self.updateZoomStatus)
 
@@ -857,7 +937,7 @@ class Window(QMainWindow):
 
         btn_clear = QPushButton("×")
         btn_clear.setFixedSize(20, 20)
-        btn_clear.setToolTip(_("Clear guides"))
+        self._tr(btn_clear, "setToolTip", "Clear guides")
         btn_clear.setStyleSheet("border: 1px solid #ccc; background: #e0e0e0; font-weight: bold; color: #555;")
         btn_clear.clicked.connect(page.clearGuides)
 
@@ -887,6 +967,11 @@ class Window(QMainWindow):
         # Refresh the window title and dirty indicator for the new layout
         self.update_window_title()
         return page
+
+    def newPageFromMenu(self):
+        """'New Page' menu/toolbar action: ask for the page setup, flag the album as modified."""
+        if self.newPage() is not None:
+            self._markModified()
 
     def clearPageObjects(self):
         """Clear all graphic items on the current active page."""
@@ -933,20 +1018,47 @@ class Window(QMainWindow):
 
         if ret == QMessageBox.StandardButton.No:
             return
-        if self.tabs.count().real > 0:
-            self.tabs.removeTab(self.tabs.currentIndex())
-
-            for x in range(0, self.tabs.count().real):
-                self.tabs.setCurrentIndex(x)
-                self.tabs.setTabText(self.tabs.currentIndex(), "Page " + str(x + 1))
+        if self.tabs.count() > 0:
+            index = self.tabs.currentIndex()
+            widget = self.tabs.widget(index)
+            self.tabs.removeTab(index)
+            self._disposePageWidget(widget)
+            self._markModified()
+            self.renameTabs()
 
     def deleteAllPages(self):
-        """Remove all pages from the tab widget."""
-        for x in range(self.tabs.count()):
-            self.tabs.removeTab(self.tabs.currentIndex())
+        """Remove all pages from the tab widget and free their memory."""
+        while self.tabs.count() > 0:
+            widget = self.tabs.widget(0)
+            self.tabs.removeTab(0)
+            self._disposePageWidget(widget)
         self.pageCount = 0
         self.currentAlbumName = ""
+        self._structure_modified = False
         self.updateStatusFile("")
+
+    def _disposePageWidget(self, widget):
+        """Destroy a page tab that has been removed from the tab widget.
+
+        QTabWidget.removeTab() only hides the page: the widget, its view, its scene,
+        every picture and the undo history stayed in memory until the program closed.
+        """
+        if widget is None:
+            return
+        view = getattr(widget, "view", None)
+        scene = view.scene() if view is not None and not sip.isdeleted(view) else None
+        if scene is not None:
+            if hasattr(scene, "undoStack"):
+                try:
+                    scene.undoStack.cleanChanged.disconnect(self.on_modification_changed)
+                except TypeError:
+                    pass
+                scene.undoStack.clear()   # releases deleted/added items kept for undo
+            scene.clear()                 # deletes the graphic items and their pictures
+        widget.view = None
+        widget.deleteLater()
+        if scene is not None:
+            scene.deleteLater()
 
     def deleteAlbum(self):
         """Delete the entire album and reset state."""
@@ -972,6 +1084,8 @@ class Window(QMainWindow):
         if not self.maybe_save():
             return
 
+        remove_autosave(self.currentAlbumName)
+        self._restored_unsaved = False
         self.deleteAllPages()
         self.newPage(None, True)
         self.currentAlbumName = ""
@@ -1075,7 +1189,14 @@ class Window(QMainWindow):
         )
         if not fileName:
             return
+        self.loadAlbumFromPath(fileName)
 
+    def loadAlbumFromPath(self, fileName: str, album_name: str = None) -> bool:
+        """
+        Load an album file without asking anything (used by Open, Recent albums
+        and autosave recovery). album_name is the name given to the loaded album
+        (default: fileName); returns True on success.
+        """
         # 3. Read and parse XML document using safe context management
         try:
             if fileName.lower().endswith(".sta"):
@@ -1094,14 +1215,74 @@ class Window(QMainWindow):
                     error=str(e)
                 )
             )
-            return
+            return False
 
         # 4. Clear current workspace now that reading has succeeded
+        remove_autosave(self.currentAlbumName)
         self.deleteAllPages()
-        self.currentAlbumName = fileName
-        self.updateStatusFile(fileName)
+        self.currentAlbumName = fileName if album_name is None else album_name
+        self._restored_unsaved = False
+        self.updateStatusFile(self.currentAlbumName)
 
-        # 5. Extract metadata block if present, otherwise set defaults
+        # 5-6. Metadata and pages. A damaged or unexpected file must not crash the
+        # program: what could be read is kept, under no file name, so that the
+        # damaged file cannot be overwritten by mistake.
+        try:
+            self._readAlbumContent(myroot)
+            load_error = None
+        except Exception as e:  # noqa: BLE001 - any error in a damaged file
+            load_error = e
+
+        # 7. Apply album language to all newly created scenes
+        album_lang = self.album_metadata.get("language", "fr")
+        for i in range(self.tabs.count()):
+            widget = self.tabs.widget(i)
+            if hasattr(widget, "view") and widget.view and widget.view.scene():
+                widget.view.scene().album_language = album_lang
+
+        # 8. Loaded content is the starting point: empty undo history (Ctrl+Z must
+        #    not remove the items that were just read) and clean state
+        for x in range(self.tabs.count()):
+            widget = self.tabs.widget(x)
+            if hasattr(widget, "view") and widget.view and widget.view.scene():
+                scene = widget.view.scene()
+                if hasattr(scene, "undoStack"):
+                    scene.undoStack.clear()
+
+        if load_error is not None:
+            if self.tabs.count() == 0:
+                self.newPage("portrait", True)
+            self.currentAlbumName = ""
+            self.updateStatusFile("")
+            self._markModified()
+            self.renameTabs()
+            if self.tabs.count() > 0:
+                self.tabs.setCurrentIndex(0)
+            QMessageBox.warning(
+                self, _("Error Opening File"),
+                "{msg}\n{path}\n\n{error}\n\n{hint}".format(
+                    msg=_("The album could not be read completely. It may be damaged:"),
+                    path=fileName, error=f"{type(load_error).__name__}: {load_error}",
+                    hint=_("The pages that could be read are displayed. Use 'Save As' to keep "
+                           "them under another name: the original file has not been modified."))
+            )
+            return False
+
+        # 9. Update UI titles, tab labels, and dirty flag indicators
+        self.setWindowModified(False)
+        self.update_window_title()
+        self.renameTabs()
+
+        # 10. Display the first page if pages were loaded
+        if self.tabs.count() > 0:
+            self.tabs.setCurrentIndex(0)
+
+        if album_name is None:
+            add_recent_album(fileName)
+        return True
+
+    def _readAlbumContent(self, myroot):
+        """Read the metadata and rebuild the pages of a parsed album file."""
         meta_node = myroot.find("metadata")
         if meta_node is not None:
             self.album_metadata = {
@@ -1109,8 +1290,8 @@ class Window(QMainWindow):
                 "author": meta_node.findtext("author", ""),
                 "language": meta_node.findtext("language", "fr"),
                 "os": meta_node.findtext("os", f"{platform.system()} {platform.release()}"),
-                "page_count": int(meta_node.findtext("page_count", "0")),
-                "stamp_count": int(meta_node.findtext("stamp_count", "0"))
+                "page_count": _to_int(meta_node.findtext("page_count", "0")),
+                "stamp_count": _to_int(meta_node.findtext("stamp_count", "0"))
             }
         else:
             self.album_metadata = {
@@ -1122,36 +1303,12 @@ class Window(QMainWindow):
                 "stamp_count": 0
             }
 
-        # 6. Reconstruct pages and graphic items based on file version
+        # Reconstruct pages and graphic items based on file version
         file_version = myroot.attrib.get("version", "0.9")
         if file_version == "0.9":
             self.openOldAlbumFileVersion(myroot)
         else:
             self.openNewAlbumFileVersion(myroot)
-
-        # 7. Apply album language to all newly created scenes
-        album_lang = self.album_metadata.get("language", "fr")
-        for i in range(self.tabs.count()):
-            widget = self.tabs.widget(i)
-            if hasattr(widget, "view") and widget.view and widget.view.scene():
-                widget.view.scene().album_language = album_lang
-
-        # 8. Mark all newly created pages as clean and synchronized with disk
-        for x in range(self.tabs.count()):
-            widget = self.tabs.widget(x)
-            if hasattr(widget, "view") and widget.view and widget.view.scene():
-                scene = widget.view.scene()
-                if hasattr(scene, "undoStack"):
-                    scene.undoStack.setClean()
-
-        # 9. Update UI titles, tab labels, and dirty flag indicators
-        self.setWindowModified(False)
-        self.update_window_title()
-        self.renameTabs()
-
-        # 10. Display the first page if pages were loaded
-        if self.tabs.count() > 0:
-            self.tabs.setCurrentIndex(0)
 
     def openOldAlbumFileVersion(self, myroot):
         for it in myroot.findall('page'):
@@ -1325,229 +1482,428 @@ class Window(QMainWindow):
             currentPage = self.getCurrentPageScene()
             if not currentPage:
                 continue
+            self._restorePageContent(it, currentPage)
 
-            # --- Internal helper to restore standard text items ---
-            def restore_text_item(label_nodes, label_type, default_x, default_y, default_align, default_pt=10):
-                for node in label_nodes:
-                    text_str = node.find('label').text or ""
-                    font_node = node.find('font')
+    def _restorePageContent(self, it, currentPage) -> list:
+        """
+        Recreate on a scene the items described by one <page> element (also used
+        for paste). Returns the created top-level items, from bottom to top.
+        Optional data written by recent versions is used when present: font family
+        and alignment of text labels, stacking order ('z' / 'zvalue' attributes).
+        """
+        created = []   # (saved stacking index or None, item)
 
-                    myFont = QFont()
-                    if font_node is not None:
-                        myFont.setBold(self.str_to_bool(font_node.find('bold').text))
-                        myFont.setUnderline(self.str_to_bool(font_node.find('underline').text))
-                        myFont.setItalic(self.str_to_bool(font_node.find('italic').text))
-                        myFont.setStrikeOut(self.str_to_bool(font_node.find('strikeOut').text))
-                        myFont.setPointSize(int(font_node.find('pointSize').text))
-                    else:
-                        myFont.setPointSize(default_pt)
+        def remember(node, item):
+            if item is None:
+                return
+            zvalue = node.get("zvalue")
+            if zvalue:
+                try:
+                    item.setZValue(float(zvalue))
+                except ValueError:
+                    pass
+            created.append((node.get("z"), item))
 
-                    pos_node = node.find('labelPos')
-                    x = float(pos_node.find('x').text) if pos_node is not None and pos_node.find(
-                        'x') is not None and pos_node.find('x').text else default_x
-                    y = float(pos_node.find('y').text) if pos_node is not None and pos_node.find(
-                        'y') is not None and pos_node.find('y').text else default_y
+        # --- Internal helper to restore standard text items ---
+        def restore_text_item(label_nodes, label_type, default_x, default_y, default_align, default_pt=10):
+            for node in label_nodes:
+                text_str = node.findtext('label') or ""
+                font_node = node.find('font')
 
-                    item = QGraphicsTextItem(text_str)
-                    item.setFont(myFont)
-                    item.setData(0, label_type)
+                myFont = QFont()
+                if font_node is not None:
+                    myFont.setBold(self.str_to_bool(font_node.findtext('bold')))
+                    myFont.setUnderline(self.str_to_bool(font_node.findtext('underline')))
+                    myFont.setItalic(self.str_to_bool(font_node.findtext('italic')))
+                    myFont.setStrikeOut(self.str_to_bool(font_node.findtext('strikeOut')))
+                    myFont.setPointSize(_to_int(font_node.findtext('pointSize'), default_pt) or default_pt)
+                    family = font_node.findtext('family')
+                    if family:
+                        myFont.setFamily(family)
+                else:
+                    myFont.setPointSize(default_pt)
 
-                    item.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
-                    item.setFlags(
-                        QGraphicsTextItem.GraphicsItemFlag.ItemIsMovable |
-                        QGraphicsTextItem.GraphicsItemFlag.ItemIsSelectable
-                    )
+                align = default_align
+                align_text = node.findtext('align')
+                if align_text:
+                    try:
+                        align = Qt.AlignmentFlag(int(align_text))
+                    except ValueError:
+                        align = default_align
 
-                    item.setTextWidth(item.boundingRect().size().width())
+                pos_node = node.find('labelPos')
+                x = float(pos_node.find('x').text) if pos_node is not None and pos_node.find(
+                    'x') is not None and pos_node.find('x').text else default_x
+                y = float(pos_node.find('y').text) if pos_node is not None and pos_node.find(
+                    'y') is not None and pos_node.find('y').text else default_y
 
-                    cursor = item.textCursor()
-                    cursor.select(QTextCursor.SelectionType.Document)
-                    format = QTextBlockFormat()
-                    format.setAlignment(default_align)
-                    cursor.mergeBlockFormat(format)
-                    cursor.clearSelection()
-                    item.setTextCursor(cursor)
+                item = QGraphicsTextItem(text_str)
+                item.setFont(myFont)
+                item.setData(0, label_type)
 
-                    item.setPos(x, y)
-                    currentPage.addItem(item)
-
-            # --- Restore all text categories ---
-            restore_text_item(it.findall('textLabel'), "textLabel", 20.0, 20.0, Qt.AlignmentFlag.AlignCenter)
-            restore_text_item(it.findall('labelCopyRight'), "labelCopyRight", 80.0, 1045.0, Qt.AlignmentFlag.AlignLeft,
-                              6)
-            restore_text_item(it.findall('labelPageNbr'), "labelPageNbr", 600.0, 1045.0, Qt.AlignmentFlag.AlignLeft, 8)
-            restore_text_item(it.findall('labelYear'), "labelYear", 350.0, 80.0, Qt.AlignmentFlag.AlignCenter, 10)
-
-            # --- Restore Rich Text Labels ---
-            for richLabel in it.findall('richTextLabel'):
-                html_element = richLabel.find('html_label')
-                html_content = html_element.text if html_element is not None and html_element.text else ""
-
-                pos = richLabel.find('labelPos')
-                x = float(pos.find('x').text) if pos is not None and pos.find('x') is not None and pos.find(
-                    'x').text else 50.0
-                y = float(pos.find('y').text) if pos is not None and pos.find('y') is not None and pos.find(
-                    'y').text else 50.0
-
-                item = QGraphicsTextItem()
-                item.setHtml(html_content)
-
-                item.setTextWidth(-1)
-                item.setPos(x, y)
-                item.setData(0, "richTextLabel")
                 item.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
                 item.setFlags(
                     QGraphicsTextItem.GraphicsItemFlag.ItemIsMovable |
                     QGraphicsTextItem.GraphicsItemFlag.ItemIsSelectable
                 )
+
+                item.setTextWidth(item.boundingRect().size().width())
+
+                cursor = item.textCursor()
+                cursor.select(QTextCursor.SelectionType.Document)
+                format = QTextBlockFormat()
+                format.setAlignment(align)
+                cursor.mergeBlockFormat(format)
+                cursor.clearSelection()
+                item.setTextCursor(cursor)
+
+                item.setPos(x, y)
                 currentPage.addItem(item)
+                remember(node, item)
 
-            # --- Restore Standalone Images ---
-            for img_node in it.findall('imageItem'):
-                pixmap_data = img_node.find('pixmapData')
-                if pixmap_data is not None and pixmap_data.text:
-                    pixmap = self.bytesToPixmap(pixmap_data.text)
-                    if not pixmap.isNull():
-                        pos = img_node.find('imagePos')
-                        x = float(pos.find('x').text) if pos is not None and pos.find('x') is not None and pos.find(
-                            'x').text else 50.0
-                        y = float(pos.find('y').text) if pos is not None and pos.find('y') is not None and pos.find(
-                            'y').text else 50.0
-                        scale_node = img_node.find('scale')
-                        scale_val = float(scale_node.text) if scale_node is not None and scale_node.text else 1.0
+        # --- Restore all text categories ---
+        restore_text_item(it.findall('textLabel'), "textLabel", 20.0, 20.0, Qt.AlignmentFlag.AlignCenter)
+        restore_text_item(it.findall('labelCopyRight'), "labelCopyRight", 80.0, 1045.0, Qt.AlignmentFlag.AlignLeft,
+                          6)
+        restore_text_item(it.findall('labelPageNbr'), "labelPageNbr", 600.0, 1045.0, Qt.AlignmentFlag.AlignLeft, 8)
+        restore_text_item(it.findall('labelYear'), "labelYear", 350.0, 80.0, Qt.AlignmentFlag.AlignCenter, 10)
 
-                        pixmap_item = ResizablePixmapItem(pixmap)
-                        pixmap_item.setPos(x, y)
-                        pixmap_item.setScale(scale_val)
-                        currentPage.addItem(pixmap_item)
+        # --- Restore Rich Text Labels ---
+        for richLabel in it.findall('richTextLabel'):
+            html_element = richLabel.find('html_label')
+            html_content = html_element.text if html_element is not None and html_element.text else ""
 
-            # --- Restore Page Borders ---
-            for border in it.findall('borderGroup'):
-                pos = border.find('borderPos')
-                x = float(pos.find('x').text) if pos is not None and pos.find('x') is not None and pos.find(
-                    'x').text else 0.0
-                y = float(pos.find('y').text) if pos is not None and pos.find('y') is not None and pos.find(
-                    'y').text else 0.0
+            pos = richLabel.find('labelPos')
+            x = float(pos.find('x').text) if pos is not None and pos.find('x') is not None and pos.find(
+                'x').text else 50.0
+            y = float(pos.find('y').text) if pos is not None and pos.find('y') is not None and pos.find(
+                'y').text else 50.0
 
-                width_node = border.find('width1')
-                height_node = border.find('height1')
-                width1 = float(width_node.text) if width_node is not None and width_node.text else 0.0
-                height1 = float(height_node.text) if height_node is not None and height_node.text else 0.0
+            item = QGraphicsTextItem()
+            item.setHtml(html_content)
 
-                border_style = border.attrib.get("style", PageBorder.STYLE_TRIPLE)
+            item.setTextWidth(-1)
+            item.setPos(x, y)
+            item.setData(0, "richTextLabel")
+            item.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
+            item.setFlags(
+                QGraphicsTextItem.GraphicsItemFlag.ItemIsMovable |
+                QGraphicsTextItem.GraphicsItemFlag.ItemIsSelectable
+            )
+            currentPage.addItem(item)
+            remember(richLabel, item)
 
-                # Direct instantiation to preserve exact saved (x, y) coordinates
-                border_item = PageBorder(width1, height1, style=border_style)
-                border_item.setPos(x, y)
-                currentPage.addItem(border_item)
+        # --- Restore Standalone Images ---
+        for img_node in it.findall('imageItem'):
+            pixmap_data = img_node.find('pixmapData')
+            if pixmap_data is not None and pixmap_data.text:
+                pixmap = self.bytesToPixmap(pixmap_data.text)
+                if not pixmap.isNull():
+                    pos = img_node.find('imagePos')
+                    x = float(pos.find('x').text) if pos is not None and pos.find('x') is not None and pos.find(
+                        'x').text else 50.0
+                    y = float(pos.find('y').text) if pos is not None and pos.find('y') is not None and pos.find(
+                        'y').text else 50.0
+                    scale_node = img_node.find('scale')
+                    scale_val = float(scale_node.text) if scale_node is not None and scale_node.text else 1.0
 
-            # --- Restore Stamp Groups (INDENTED AT THE PAGE LEVEL) ---
-            for stamp in it.findall('stampGroup'):
-                pos = stamp.find('stampPos')
-                x = float(pos.find('x').text) if pos is not None and pos.find('x') is not None and pos.find(
-                    'x').text else 0.0
-                y = float(pos.find('y').text) if pos is not None and pos.find('y') is not None and pos.find(
-                    'y').text else 0.0
+                    pixmap_item = ResizablePixmapItem(pixmap)
+                    pixmap_item.setPos(x, y)
+                    pixmap_item.setScale(scale_val)
+                    currentPage.addItem(pixmap_item)
+                    remember(img_node, pixmap_item)
 
-                sizeBox = stamp.find('stampBox')
-                width = float(sizeBox.find('width').text) if sizeBox is not None and sizeBox.find(
-                    'width') is not None and sizeBox.find('width').text else 0.0
-                height = float(sizeBox.find('height').text) if sizeBox is not None and sizeBox.find(
-                    'height') is not None and sizeBox.find('height').text else 0.0
-                try:
-                    stampBox_width = float(sizeBox.find('stampBox_width').text)
-                    stampBox_height = float(sizeBox.find('stampBox_height').text)
-                    use_new = 1
-                except Exception:
-                    use_new = 0
+        # --- Restore Page Borders ---
+        for border in it.findall('borderGroup'):
+            pos = border.find('borderPos')
+            x = float(pos.find('x').text) if pos is not None and pos.find('x') is not None and pos.find(
+                'x').text else 0.0
+            y = float(pos.find('y').text) if pos is not None and pos.find('y') is not None and pos.find(
+                'y').text else 0.0
 
-                desc_node = stamp.find('stampDesc')
-                stampDesc = desc_node.text if desc_node is not None and desc_node.text else ""
+            width_node = border.find('width1')
+            height_node = border.find('height1')
+            width1 = float(width_node.text) if width_node is not None and width_node.text else 0.0
+            height1 = float(height_node.text) if height_node is not None and height_node.text else 0.0
 
-                nbr_node = stamp.find('stampNbr')
-                stampNbr = nbr_node.text if nbr_node is not None and nbr_node.text else ""
+            border_style = border.attrib.get("style", PageBorder.STYLE_TRIPLE)
 
-                val_node = stamp.find('stampValue')
-                stampValue = val_node.text if val_node is not None and val_node.text else ""
+            # Direct instantiation to preserve exact saved (x, y) coordinates
+            border_item = PageBorder(width1, height1, style=border_style)
+            border_item.setPos(x, y)
+            currentPage.addItem(border_item)
+            remember(border, border_item)
 
-                pix_node = stamp.find('pixmapItem')
-                pixmapItem = pix_node.text if pix_node is not None and pix_node.text else ""
+        # --- Restore Stamp Groups (INDENTED AT THE PAGE LEVEL) ---
+        for stamp in it.findall('stampGroup'):
+            pos = stamp.find('stampPos')
+            x = float(pos.find('x').text) if pos is not None and pos.find('x') is not None and pos.find(
+                'x').text else 0.0
+            y = float(pos.find('y').text) if pos is not None and pos.find('y') is not None and pos.find(
+                'y').text else 0.0
 
-                stamp_obj = Stamp()
-                pixmap = self.bytesToPixmap(pixmapItem)
+            sizeBox = stamp.find('stampBox')
+            width = float(sizeBox.find('width').text) if sizeBox is not None and sizeBox.find(
+                'width') is not None and sizeBox.find('width').text else 0.0
+            height = float(sizeBox.find('height').text) if sizeBox is not None and sizeBox.find(
+                'height') is not None and sizeBox.find('height').text else 0.0
+            try:
+                stampBox_width = float(sizeBox.find('stampBox_width').text)
+                stampBox_height = float(sizeBox.find('stampBox_height').text)
+                use_new = 1
+            except Exception:
+                use_new = 0
 
-                if use_new == 1:
-                    stamp_obj.createStampPix(
-                        currentPage, str(stampNbr), str(stampValue), str(stampDesc),
-                        stampBox_width, stampBox_height,
-                        x, y, pixmap
-                    )
-                else:
-                    stamp_obj.createStampPix(
-                        currentPage, str(stampNbr), str(stampValue), str(stampDesc),
-                        float(width) * (25.4 / 96.0), float(height) * (25.4 / 96.0),
-                        x, y, pixmap
-                    )
+            desc_node = stamp.find('stampDesc')
+            stampDesc = desc_node.text if desc_node is not None and desc_node.text else ""
 
-            # --- Restore Rich Text Stamp Groups ---
-            for r_stamp in it.findall('richTextStampGroup'):
-                pos = r_stamp.find('stampPos')
-                x = float(pos.find('x').text) if pos is not None and pos.find('x') is not None and pos.find(
-                    'x').text else 50.0
-                y = float(pos.find('y').text) if pos is not None and pos.find('y') is not None and pos.find(
-                    'y').text else 50.0
+            nbr_node = stamp.find('stampNbr')
+            stampNbr = nbr_node.text if nbr_node is not None and nbr_node.text else ""
 
-                desc_node = r_stamp.find('stampDesc')
-                desc_html = desc_node.findtext('html', '') if desc_node is not None else ""
+            val_node = stamp.find('stampValue')
+            stampValue = val_node.text if val_node is not None and val_node.text else ""
 
-                nbr_node = r_stamp.find('stampNbr')
-                nbr_html = nbr_node.findtext('html', '') if nbr_node is not None else ""
+            pix_node = stamp.find('pixmapItem')
+            pixmapItem = pix_node.text if pix_node is not None and pix_node.text else ""
 
-                val_node = r_stamp.find('stampValue')
-                val_html = val_node.findtext('html', '') if val_node is not None else ""
+            stamp_obj = Stamp()
+            pixmap = self.bytesToPixmap(pixmapItem)
 
-                box_node = r_stamp.find('stampBox')
-                width_mm = float(box_node.findtext('width_mm', '25.0')) if box_node is not None else 25.0
-                height_mm = float(box_node.findtext('height_mm', '30.0')) if box_node is not None else 30.0
-
-                pix_data = r_stamp.findtext('pixmapData', '')
-                pixmap = self.bytesToPixmap(pix_data)
-
-                from Stamp import RichTextStamp
-                stamp_helper = RichTextStamp()
-                stamp_helper.createRichStampPix(
-                    currentPage,
-                    nbr_html=nbr_html,
-                    value_html=val_html,
-                    desc_html=desc_html,
-                    boxWidth=width_mm,
-                    boxHeight=height_mm,
-                    x=x,
-                    y=y,
-                    pixmap=pixmap
+            if use_new == 1:
+                group = stamp_obj.createStampPix(
+                    currentPage, str(stampNbr), str(stampValue), str(stampDesc),
+                    stampBox_width, stampBox_height,
+                    x, y, pixmap
                 )
+            else:
+                group = stamp_obj.createStampPix(
+                    currentPage, str(stampNbr), str(stampValue), str(stampDesc),
+                    float(width) * (25.4 / 96.0), float(height) * (25.4 / 96.0),
+                    x, y, pixmap
+                )
+            remember(stamp, group)
 
-    def saveAlbumToFile(self) -> bool:
+        # --- Restore Rich Text Stamp Groups ---
+        for r_stamp in it.findall('richTextStampGroup'):
+            pos = r_stamp.find('stampPos')
+            x = float(pos.find('x').text) if pos is not None and pos.find('x') is not None and pos.find(
+                'x').text else 50.0
+            y = float(pos.find('y').text) if pos is not None and pos.find('y') is not None and pos.find(
+                'y').text else 50.0
+
+            desc_node = r_stamp.find('stampDesc')
+            desc_html = desc_node.findtext('html', '') if desc_node is not None else ""
+
+            nbr_node = r_stamp.find('stampNbr')
+            nbr_html = nbr_node.findtext('html', '') if nbr_node is not None else ""
+
+            val_node = r_stamp.find('stampValue')
+            val_html = val_node.findtext('html', '') if val_node is not None else ""
+
+            box_node = r_stamp.find('stampBox')
+            width_mm = float(box_node.findtext('width_mm', '25.0')) if box_node is not None else 25.0
+            height_mm = float(box_node.findtext('height_mm', '30.0')) if box_node is not None else 30.0
+
+            pix_data = r_stamp.findtext('pixmapData', '')
+            pixmap = self.bytesToPixmap(pix_data)
+
+            from Stamp import RichTextStamp
+            stamp_helper = RichTextStamp()
+            group = stamp_helper.createRichStampPix(
+                currentPage,
+                nbr_html=nbr_html,
+                value_html=val_html,
+                desc_html=desc_html,
+                boxWidth=width_mm,
+                boxHeight=height_mm,
+                x=x,
+                y=y,
+                pixmap=pixmap
+            )
+            remember(r_stamp, group)
+
+        # Stacking order saved by recent versions (older files: unchanged behaviour)
+        if created and all(z is not None for z, _item in created):
+            try:
+                ordered = [item for _z, item in sorted(created, key=lambda zi: int(zi[0]))]
+            except ValueError:
+                ordered = [item for _z, item in created]
+            for lower, upper in zip(reversed(ordered[:-1]), reversed(ordered[1:])):
+                lower.stackBefore(upper)
+            return ordered
+        return [item for _z, item in created]
+
+    def saveAlbum(self) -> bool:
         """
-        Serialize album structure into a gzip-compressed XML file (.sta).
-        Returns:
-            bool: True if the file was saved successfully, False if cancelled or failed.
+        Save the album to its current file; asks for a file name only if the
+        album has never been saved (or comes from an import / recovery copy).
+        Returns True if the album was saved.
         """
+        if self.currentAlbumName:
+            return self._writeAlbum(self.currentAlbumName)
+        return self.saveAlbumAs()
+
+    # Kept for compatibility with code calling the former name
+    saveAlbumToFile = saveAlbum
+
+    def saveAlbumAs(self) -> bool:
+        """Ask for a file name, then save the album (.sta). Returns True if saved."""
         options = QFileDialog.Option.DontUseNativeDialog
+        start_dir = self.currentAlbumName or ""
         fileName, _filter = QFileDialog.getSaveFileName(
-            self, _("Save Album"), "", _("Album Files (*.sta)"), options=options
+            self, _("Save Album"), start_dir, _("Album Files (*.sta)"), options=options
         )
         if not fileName:
-            return False # User cancelled the file save dialog
+            return False  # User cancelled the file save dialog
+        return self._writeAlbum(normalize_album_path(fileName))
 
-        if fileName.find(".") != -1:
-            fileNameArray = fileName.split(".")
-            if fileNameArray[len(fileNameArray) - 1] == "sta":
-                fileName = fileName.rsplit('.', maxsplit=1)[0]
+    def _writeAlbum(self, fileName: str) -> bool:
+        """
+        Serialize the album and write it safely: temporary file, previous version
+        kept as '<album>.sta.bak', then replacement. On error the existing album
+        is left untouched and a message is shown.
+        """
+        root = self._buildAlbumXml()
+        try:
+            write_album_file(root, fileName, make_backup=True)
+        except OSError as e:
+            QMessageBox.critical(
+                self, _("Save Error"),
+                "{msg}\n{path}\n\n{error}".format(
+                    msg=_("The album could not be saved. The previous version of the file is unchanged."),
+                    path=fileName, error=str(e))
+            )
+            return False
 
-
+        previous_name = self.currentAlbumName
         self.currentAlbumName = fileName
-        self.updateStatusFile(fileName + '.sta')
+        self._restored_unsaved = False
+        self._structure_modified = False
+        self.updateStatusFile(fileName)
+        remove_autosave(previous_name)
+        remove_autosave(fileName)
+        add_recent_album(fileName)
+
+        # 1. Mark every page's undo stack as clean and synchronized with disk
+        for x in range(self.tabs.count()):
+            widget = self.tabs.widget(x)
+            if hasattr(widget, 'view') and widget.view and widget.view.scene():
+                widget.view.scene().undoStack.setClean()
+
+        # 2. Reset the window dirty flag and update UI indicators
+        self.setWindowModified(False)
+        self.update_window_title()
+        self.renameTabs()
+        return True
+
+    def _itemToXml(self, page, item, stack_index=None):
+        """Append the XML element of one top-level item to a <page> element.
+        stack_index (0 = bottom) and a non-zero Z value are stored as optional
+        attributes, so that the stacking order is restored on loading."""
+        elem = None
+        if item.type().real == 8:
+            par = item.parentItem()
+            if par is None:
+                item_type = item.data(0) or "textLabel"
+                textLbl = elem = ET.SubElement(page, item_type)
+
+                if item_type == "richTextLabel":
+                    ET.SubElement(textLbl, "html_label").text = item.toHtml()
+                else:
+                    ET.SubElement(textLbl, "label").text = item.toPlainText()
+
+                    font = ET.SubElement(textLbl, "font")
+                    ET.SubElement(font, "bold").text = str(item.font().bold())
+                    ET.SubElement(font, "underline").text = str(item.font().underline())
+                    ET.SubElement(font, "italic").text = str(item.font().italic())
+                    ET.SubElement(font, "strikeOut").text = str(item.font().strikeOut())
+                    ET.SubElement(font, "pointSize").text = str(item.font().pointSize())
+                    # Optional additions (ignored by older versions)
+                    ET.SubElement(font, "family").text = item.font().family()
+                    alignment = item.document().firstBlock().blockFormat().alignment()
+                    ET.SubElement(textLbl, "align").text = str(int(alignment.value))
+
+                pos = ET.SubElement(textLbl, "labelPos")
+                ET.SubElement(pos, "x").text = str(item.x())
+                ET.SubElement(pos, "y").text = str(item.y())
+
+        elif item.type().real == 7:
+            par = item.parentItem()
+            if par is None:
+                img_node = elem = ET.SubElement(page, "imageItem")
+
+                pix = item.pixmap()
+                ET.SubElement(img_node, "pixmapData").text = str(self.pixmapToBytes(pix))
+
+                pos = ET.SubElement(img_node, "imagePos")
+                ET.SubElement(pos, "x").text = str(item.x())
+                ET.SubElement(pos, "y").text = str(item.y())
+                ET.SubElement(img_node, "scale").text = str(item.scale())
+
+        elif item.type().real == 10 and item.data(0) == "borderGroup":
+            border = elem = ET.SubElement(page, item.data(0))
+            border_style = item.data(4) or PageBorder.STYLE_TRIPLE
+            border.set("style", str(border_style))
+
+            borderItems = item.childItems()
+            pos = ET.SubElement(border, "borderPos")
+            ET.SubElement(pos, "x").text = str(item.x())
+            ET.SubElement(pos, "y").text = str(item.y())
+            i = 0
+            for borderItem in borderItems:
+                if borderItem.type().real == 3:
+                    i += 1
+                    ET.SubElement(border, "width" + str(i)).text = str(borderItem.data(1))
+                    ET.SubElement(border, "height" + str(i)).text = str(borderItem.data(2))
+
+        elif item.type().real == 10 and item.data(0) == "stampGroup":
+            stamp = elem = ET.SubElement(page, item.data(0))
+            stampItems = item.childItems()
+
+            pos = ET.SubElement(stamp, "stampPos")
+            ET.SubElement(pos, "x").text = str(item.x())
+            ET.SubElement(pos, "y").text = str(item.y())
+            for stampItem in stampItems:
+                if stampItem.type().real == 8:
+                    ET.SubElement(stamp, stampItem.data(0)).text = stampItem.toPlainText()
+                elif stampItem.type().real == 7:
+                    pix = stampItem.pixmap()
+                    ET.SubElement(stamp, stampItem.data(0)).text = str(self.pixmapToBytes(pix))
+                elif stampItem.type().real == 3:
+                    size = ET.SubElement(stamp, stampItem.data(0))
+                    ET.SubElement(size, "width").text = str(stampItem.boundingRect().width())
+                    ET.SubElement(size, "height").text = str(stampItem.boundingRect().height())
+                    ET.SubElement(size, "stampBox_width").text = str(int(stampItem.data(1)))
+                    ET.SubElement(size, "stampBox_height").text = str(int(stampItem.data(2)))
+
+        elif item.type().real == 10 and item.data(0) == "richTextStampGroup":
+            r_stamp = elem = ET.SubElement(page, "richTextStampGroup")
+            pos = ET.SubElement(r_stamp, "stampPos")
+            ET.SubElement(pos, "x").text = str(item.x())
+            ET.SubElement(pos, "y").text = str(item.y())
+
+            for child in item.childItems():
+                child_key = str(child.data(0))
+                if child_key in ["stampDesc", "stampNbr", "stampValue"]:
+                    node = ET.SubElement(r_stamp, child_key)
+                    ET.SubElement(node, "html").text = child.toHtml()
+                elif child_key == "pixmapItem":
+                    pix = child.pixmap()
+                    ET.SubElement(r_stamp, "pixmapData").text = str(self.pixmapToBytes(pix))
+                elif child_key == "stampBox":
+                    box_elem = ET.SubElement(r_stamp, "stampBox")
+                    ET.SubElement(box_elem, "width_mm").text = str(child.data(1))
+                    ET.SubElement(box_elem, "height_mm").text = str(child.data(2))
+
+        if elem is not None:
+            if stack_index is not None:
+                elem.set("z", str(stack_index))
+            if item.zValue():
+                elem.set("zvalue", str(item.zValue()))
+        return elem
+
+    def _buildAlbumXml(self) -> ET.Element:
+        """Build the XML tree of the whole album (format FILE_FORMAT_VERSION)."""
         root = ET.Element("album", version=FILE_FORMAT_VERSION)
 
         # Calculate current counts and update active environment
@@ -1571,9 +1927,11 @@ class Window(QMainWindow):
         ET.SubElement(meta_elem, "language").text = str(self.album_metadata.get("language", "fr"))
 
         for x in range(self.tabs.count()):
-            self.tabs.setCurrentIndex(x)
-
-            currentScene = self.getCurrentPageScene()
+            # Read each page directly: the visible tab must not change
+            # (the autosave runs while the user is working)
+            widget = self.tabs.widget(x)
+            view = getattr(widget, "view", None) if widget is not None else None
+            currentScene = view.scene() if view else None
             if not currentScene:
                 continue
 
@@ -1582,120 +1940,99 @@ class Window(QMainWindow):
             page = ET.SubElement(
                 root, "page", name="%s" % x, type="%s" % currentScene.pageType, paper_format="%s" % paper_fmt
             )
-            items = currentScene.items()
+            # Bottom-to-top stacking order of the top-level items
+            stack = [it for it in currentScene.items(Qt.SortOrder.AscendingOrder) if it.parentItem() is None]
+            for index, item in enumerate(stack):
+                self._itemToXml(page, item, index)
 
-            for item in items:
-                if item.type().real == 8:
-                    par = item.parentItem()
-                    if par is None:
-                        item_type = item.data(0) or "textLabel"
-                        textLbl = ET.SubElement(page, item_type)
+        return root
 
-                        if item_type == "richTextLabel":
-                            ET.SubElement(textLbl, "html_label").text = item.toHtml()
-                        else:
-                            ET.SubElement(textLbl, "label").text = item.toPlainText()
+    # ------------------------------------------------------------------
+    # Automatic recovery copy
+    # ------------------------------------------------------------------
+    def _autosaveMinutes(self) -> int:
+        try:
+            return max(0, int(get_config_value("autosave_minutes", str(DEFAULT_AUTOSAVE_MINUTES))))
+        except ValueError:
+            return DEFAULT_AUTOSAVE_MINUTES
 
-                            font = ET.SubElement(textLbl, "font")
-                            ET.SubElement(font, "bold").text = str(item.font().bold())
-                            ET.SubElement(font, "underline").text = str(item.font().underline())
-                            ET.SubElement(font, "italic").text = str(item.font().italic())
-                            ET.SubElement(font, "strikeOut").text = str(item.font().strikeOut())
-                            ET.SubElement(font, "pointSize").text = str(item.font().pointSize())
+    def _setupAutosave(self):
+        """(Re)start the autosave timer from the configuration (0 = disabled)."""
+        minutes = self._autosaveMinutes()
+        self.autosaveTimer.stop()
+        if minutes > 0:
+            self.autosaveTimer.start(minutes * 60 * 1000)
 
-                        pos = ET.SubElement(textLbl, "labelPos")
-                        ET.SubElement(pos, "x").text = str(item.x())
-                        ET.SubElement(pos, "y").text = str(item.y())
+    def autosaveAlbum(self):
+        """Write a recovery copy of a modified album (the album itself is not touched)."""
+        if not self.is_modified():
+            return
+        try:
+            write_autosave(self._buildAlbumXml(), self.currentAlbumName)
+            self.statusBar().showMessage(_("Recovery copy saved"), 3000)
+        except OSError as e:
+            self.statusBar().showMessage(_("Automatic save failed:") + f" {e}", 6000)
 
-                elif item.type().real == 7:
-                    par = item.parentItem()
-                    if par is None:
-                        img_node = ET.SubElement(page, "imageItem")
+    def _checkAutosaveRecovery(self):
+        """At startup, offer to restore the recovery copies left by a crash."""
+        for autosave_file in list_autosaves():
+            source = read_autosave_source(autosave_file)
+            label = Path(source).name if source else _("Untitled Album")
+            date = datetime.fromtimestamp(autosave_file.stat().st_mtime).strftime("%d/%m/%Y %H:%M")
+            box = QMessageBox(self)
+            box.setIcon(QMessageBox.Icon.Question)
+            box.setWindowTitle(_("Album recovery"))
+            box.setText(_("Stamp Album did not close normally.\n"
+                          "A recovery copy of '{album}' dated {date} was found.\n\n"
+                          "Do you want to restore it?").format(album=label, date=date))
+            box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+            yes_btn = box.button(QMessageBox.StandardButton.Yes)
+            if yes_btn:
+                yes_btn.setText(_("&Restore"))
+            no_btn = box.button(QMessageBox.StandardButton.No)
+            if no_btn:
+                no_btn.setText(_("&Delete"))
+            if box.exec() == QMessageBox.StandardButton.Yes:
+                if self.loadAlbumFromPath(str(autosave_file), album_name=source):
+                    # Keep the copy until the album is saved; flag the album as modified
+                    self._restored_unsaved = True
+                    self.update_window_title()
+                    self.renameTabs()
+                    return   # only one album at a time
+            else:
+                try:
+                    autosave_file.unlink()
+                except OSError:
+                    pass
 
-                        pix = item.pixmap()
-                        ET.SubElement(img_node, "pixmapData").text = str(self.pixmapToBytes(pix))
+    # ------------------------------------------------------------------
+    # Recent albums
+    # ------------------------------------------------------------------
+    def _populateRecentMenu(self):
+        self.recentMenu.clear()
+        recent = get_recent_albums()
+        if not recent:
+            empty = self.recentMenu.addAction(_("(empty)"))
+            empty.setEnabled(False)
+            return
+        for i, path in enumerate(recent, start=1):
+            action = self.recentMenu.addAction(f"&{i}  {Path(path).name}")
+            action.setToolTip(path)
+            action.setStatusTip(path)
+            action.setEnabled(Path(path).is_file())
+            action.triggered.connect(lambda _checked=False, p=path: self.openRecentAlbum(p))
+        self.recentMenu.addSeparator()
+        self.recentMenu.addAction(_("Clear list"), clear_recent_albums)
 
-                        pos = ET.SubElement(img_node, "imagePos")
-                        ET.SubElement(pos, "x").text = str(item.x())
-                        ET.SubElement(pos, "y").text = str(item.y())
-                        ET.SubElement(img_node, "scale").text = str(item.scale())
-
-                elif item.type().real == 10 and item.data(0) == "borderGroup":
-                    border = ET.SubElement(page, item.data(0))
-                    border_style = item.data(4) or PageBorder.STYLE_TRIPLE
-                    border.set("style", str(border_style))
-
-                    borderItems = item.childItems()
-                    pos = ET.SubElement(border, "borderPos")
-                    ET.SubElement(pos, "x").text = str(item.x())
-                    ET.SubElement(pos, "y").text = str(item.y())
-                    i = 0
-                    for borderItem in borderItems:
-                        if borderItem.type().real == 3:
-                            i += 1
-                            ET.SubElement(border, "width" + str(i)).text = str(borderItem.data(1))
-                            ET.SubElement(border, "height" + str(i)).text = str(borderItem.data(2))
-
-                elif item.type().real == 10 and item.data(0) == "stampGroup":
-                    stamp = ET.SubElement(page, item.data(0))
-                    stampItems = item.childItems()
-
-                    pos = ET.SubElement(stamp, "stampPos")
-                    ET.SubElement(pos, "x").text = str(item.x())
-                    ET.SubElement(pos, "y").text = str(item.y())
-                    for stampItem in stampItems:
-                        if stampItem.type().real == 8:
-                            ET.SubElement(stamp, stampItem.data(0)).text = stampItem.toPlainText()
-                        elif stampItem.type().real == 7:
-                            pix = stampItem.pixmap()
-                            ET.SubElement(stamp, stampItem.data(0)).text = str(self.pixmapToBytes(pix))
-                        elif stampItem.type().real == 3:
-                            size = ET.SubElement(stamp, stampItem.data(0))
-                            ET.SubElement(size, "width").text = str(stampItem.boundingRect().width())
-                            ET.SubElement(size, "height").text = str(stampItem.boundingRect().height())
-                            ET.SubElement(size, "stampBox_width").text = str(int(stampItem.data(1)))
-                            ET.SubElement(size, "stampBox_height").text = str(int(stampItem.data(2)))
-
-                elif item.type().real == 10 and item.data(0) == "richTextStampGroup":
-                    r_stamp = ET.SubElement(page, "richTextStampGroup")
-                    pos = ET.SubElement(r_stamp, "stampPos")
-                    ET.SubElement(pos, "x").text = str(item.x())
-                    ET.SubElement(pos, "y").text = str(item.y())
-
-                    for child in item.childItems():
-                        child_key = str(child.data(0))
-                        if child_key in ["stampDesc", "stampNbr", "stampValue"]:
-                            node = ET.SubElement(r_stamp, child_key)
-                            ET.SubElement(node, "html").text = child.toHtml()
-                        elif child_key == "pixmapItem":
-                            pix = child.pixmap()
-                            ET.SubElement(r_stamp, "pixmapData").text = str(self.pixmapToBytes(pix))
-                        elif child_key == "stampBox":
-                            box_elem = ET.SubElement(r_stamp, "stampBox")
-                            ET.SubElement(box_elem, "width_mm").text = str(child.data(1))
-                            ET.SubElement(box_elem, "height_mm").text = str(child.data(2))
-
-        tree = ET.ElementTree(root)
-        tree.write(fileName)
-
-        f = gzip.open(fileName + '.sta', 'wb')
-        ET.ElementTree(root).write(f)
-        f.close()
-
-        if os.path.isfile(fileName):
-            os.remove(fileName)
-
-        # 1. Mark every page's undo stack as clean and synchronized with disk
-        for x in range(self.tabs.count()):
-            widget = self.tabs.widget(x)
-            if hasattr(widget, 'view') and widget.view and widget.view.scene():
-                widget.view.scene().undoStack.setClean()
-
-        # 2. Reset the window dirty flag and update UI indicators
-        self.setWindowModified(False)
-        self.update_window_title()
-        self.renameTabs()
-        return True
+    def openRecentAlbum(self, path: str):
+        if not Path(path).is_file():
+            QMessageBox.warning(self, _("Recent albums"),
+                                _("This album no longer exists:") + f"\n{path}")
+            remove_recent_album(path)
+            return
+        if not self.maybe_save():
+            return
+        self.loadAlbumFromPath(path)
 
     def printAllPagesPDF(self):
         """Export all album pages into a single PDF document."""
@@ -1704,7 +2041,7 @@ class Window(QMainWindow):
             return
 
         # Prompt for save path if album has no filename
-        pdf_name = (self.currentAlbumName + ".pdf") if self.currentAlbumName else ""
+        pdf_name = str(Path(self.currentAlbumName).with_suffix(".pdf")) if self.currentAlbumName else ""
         if not pdf_name:
             options = QFileDialog.Option.DontUseNativeDialog
             pdf_name, _filter = QFileDialog.getSaveFileName(self, _("Save album as PDF"), "album.pdf",
@@ -1774,26 +2111,64 @@ class Window(QMainWindow):
     def importFileFromExcel(self):
         pass
 
-    def copy(self):
-        """Copy selected scene items to clipboard."""
-        view = self.getCurrentPage()
-        if view:
-            view.copy_items()
+    def _copyableItems(self, scene):
+        """Selected top-level items that can be copied (not the page frame or guides)."""
+        return [it for it in scene.selectedItems()
+                if it.parentItem() is None and str(it.data(0)) not in ("borderGroup", "guideLine")]
+
+    def copy(self) -> bool:
+        """Copy the selected items to the clipboard, in the album file format
+        (every kind of item keeps its fonts, HTML formatting and pictures)."""
+        scene = self.getCurrentPageScene()
+        if not scene:
+            return False
+        selected = set(self._copyableItems(scene))
+        if not selected:
+            return False
+        root = ET.Element("stampalbum_clipboard", version=FILE_FORMAT_VERSION)
+        page = ET.SubElement(root, "page")
+        stack = [it for it in scene.items(Qt.SortOrder.AscendingOrder) if it in selected]
+        for index, item in enumerate(stack):
+            self._itemToXml(page, item, index)
+        mime = QtCore.QMimeData()
+        mime.setData(CLIPBOARD_MIME_TYPE, QtCore.QByteArray(ET.tostring(root)))
+        QApplication.clipboard().setMimeData(mime)
+        return True
 
     def cut(self):
         """Cut selected scene items to clipboard."""
-        view = self.getCurrentPage()
         scene = self.getCurrentPageScene()
-        if view:
-            view.copy_items()
-        if scene:
+        if scene and self.copy():
             scene.removeItems()
 
     def paste(self):
-        """Paste scene items from clipboard."""
-        view = self.getCurrentPage()
-        if view:
-            view.paste_items()
+        """Paste the items of the clipboard on the current page (one Ctrl+Z undoes it)."""
+        scene = self.getCurrentPageScene()
+        mime = QApplication.clipboard().mimeData()
+        if not scene or mime is None or not mime.hasFormat(CLIPBOARD_MIME_TYPE):
+            return
+        try:
+            root = ET.fromstring(bytes(mime.data(CLIPBOARD_MIME_TYPE)))
+        except ET.ParseError:
+            return
+        page_elem = root.find("page")
+        if page_elem is None:
+            return
+
+        # Rebuild the items on a temporary page, then move them to the real one
+        staging = Page(scene.pageType, border=False, paper_format=getattr(scene, "paper_format", None))
+        items = self._restorePageContent(page_elem, staging)
+        if not items:
+            return
+        scene.clearSelection()
+        scene.undoStack.beginMacro(_("Paste"))
+        for item in items:
+            staging.removeItem(item)
+            item.moveBy(PASTE_OFFSET, PASTE_OFFSET)
+            scene.addItemWithUndo(item, _("Paste"))
+            item.setSelected(True)
+        scene.undoStack.endMacro()
+        staging.deleteLater()
 
     def createNewStamp(self):
         """Open creation dialog to insert a new stamp item."""
@@ -2015,18 +2390,17 @@ class Window(QMainWindow):
             scene.addImage(fileName)
 
     def str_to_bool(self, s):
-        """Convert string boolean representations to Python bool."""
-        if s == 'True':
-            return True
-        elif s == 'False':
-            return False
-        else:
-            raise ValueError
+        """Convert string boolean representations to Python bool ('True', 'true', '1'...).
+        Unknown or missing values are read as False instead of stopping the loading."""
+        return str(s).strip().lower() in ("true", "1", "yes", "oui")
 
     def configApp(self):
         """Open application configuration dialog."""
         dlg = ConfigDlg()
-        res = dlg.exec()
+        if dlg.exec():
+            self._setupAutosave()
+            # New language: applied at once, no restart needed
+            self.applyLanguage(get_config_value("language", get_language()))
 
     def autoArrangeStamps(self):
         """Trigger harmonious stamp layout distribution on the active page."""
@@ -2060,6 +2434,7 @@ class Window(QMainWindow):
 
             # Sequentially rename tabs cleanly
             self.renameTabs()
+            self._markModified()
 
             # Display the first tab page after reordering
             if self.tabs.count() > 0:

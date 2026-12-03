@@ -9,7 +9,7 @@ Author: Boris du Reau
 
 import sys
 from pathlib import Path
-from PyQt6.QtCore import (Qt, QUrl)
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel,
     QTextBrowser, QDialogButtonBox
@@ -17,12 +17,8 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtGui import QPixmap, QFont
 
 # Localization setup
-import gettext
-from AppLanguage import get_language
-gettext.find("SAAboutDlg")
-translate = gettext.translation('SAAboutDlg', localedir='locale', languages=[get_language()], fallback=True)
-translate.install()
-_ = translate.gettext
+from AppLanguage import get_language, translator
+_ = translator('SAAboutDlg')   # follows live language changes
 
 class AboutDlg(QDialog):
     """Scrollable 'About' dialog displaying application overview in FR/EN."""

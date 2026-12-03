@@ -7,7 +7,6 @@ Author: Boris du Reau
 """
 import sys
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QIcon
 from pathlib import Path
 from PyQt6 import QtGui
 from PyQt6.QtWidgets import (
@@ -21,13 +20,9 @@ from Databases import DB
 from Stamp import Stamp
 from SAAppPaths import get_config_value, get_photos_dir, get_images_dir, list_countries
 
-import gettext
-from AppLanguage import get_language
+from AppLanguage import translator
 # Set up gettext localization
-gettext.find("StampDlg")
-translate = gettext.translation('StampDlg', localedir='locale', languages=[get_language()], fallback=True)
-translate.install()
-_ = translate.gettext
+_ = translator('StampDlg')   # follows live language changes
 
 class StampDlg(QDialog):
     """Dialog window for selecting catalog stamps and inserting them into the page."""
@@ -86,7 +81,7 @@ class StampDlg(QDialog):
 
     def get_configured_country(self) -> str:
         """Read default country setting from stamp_album.cfg configuration file."""
-        return get_config_value('default country', "France")
+        return get_config_value('default_country', "France")
 
     def onStampCurrentChanged(self, current, previous):
         """Update stamp display upon selection change (mouse or keyboard)."""
@@ -423,6 +418,12 @@ class StampDlg(QDialog):
             self.eValue.setText("")
             self.eStampDescription.setPlainText("")
             self.eStampDescription2.setPlainText("")
+
+            # Forget the previous stamp's picture: a stamp without a record (or
+            # without a photo) must not receive the image of the stamp shown before
+            self.fullPhotoPath = None
+            if self.photo is not None:
+                self.photo.clear()
 
             # get all stamp info
             retStampInfo = self.db.stampChanged(stampNbr, stampKey)

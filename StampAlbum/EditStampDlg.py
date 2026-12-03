@@ -9,12 +9,8 @@ from PyQt6.QtGui import QPixmap, QDragEnterEvent, QDropEvent
 from Databases import DB
 from SAAppPaths import list_countries
 
-import gettext
-from AppLanguage import get_language
-gettext.find("EditStampDlg")
-translate = gettext.translation('EditStampDlg', localedir='locale', languages=[get_language()], fallback=True)
-translate.install()
-_ = translate.gettext
+from AppLanguage import translator
+_ = translator('EditStampDlg')   # follows live language changes
 
 
 class DropImageLabel(QLabel):

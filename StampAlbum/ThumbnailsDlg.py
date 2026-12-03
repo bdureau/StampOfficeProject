@@ -7,19 +7,15 @@ to visually rearrange album pages using drag-and-drop.
 Author: Boris du Reau
 """
 
-import gettext
 from PyQt6 import QtCore, QtGui
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QListWidget, QListWidgetItem,
     QListView, QAbstractItemView, QDialogButtonBox
 )
-from AppLanguage import get_language
+from AppLanguage import translator
 
-gettext.find("ThumbnailsDlg")
-translate = gettext.translation('ThumbnailsDlg', localedir='locale', languages=[get_language()], fallback=True)
-translate.install()
-_ = translate.gettext
+_ = translator('ThumbnailsDlg')   # follows live language changes
 
 
 class ThumbnailsDlg(QDialog):

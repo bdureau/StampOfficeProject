@@ -9,17 +9,12 @@ Compatible avec un exécutable PyInstaller/cx_Freeze (sys.frozen).
 Author: Boris du Reau
 """
 import configparser
+
+import ConfigFile
 import sys
 from pathlib import Path
 
 CONFIG_FILE_NAME = "StampDatabase.cfg"
-
-
-def get_app_dir_old() -> Path:
-    """Dossier de l'application (celui du .exe si l'application est compilée)."""
-    if getattr(sys, 'frozen', False):
-        return Path(sys.executable).resolve().parent
-    return Path(__file__).resolve().parent
 
 
 def get_app_dir() -> Path:
@@ -43,7 +38,8 @@ def get_app_dir() -> Path:
     return script_dir
 
 def get_config_path() -> Path:
-    return get_app_dir() / CONFIG_FILE_NAME
+    """StampDatabase.cfg: application folder, or user settings folder if write-protected."""
+    return ConfigFile.config_path(get_app_dir(), CONFIG_FILE_NAME, "StampDatabase")
 
 
 def get_db_dir() -> Path:
@@ -62,50 +58,52 @@ def get_help_dir() -> Path:
     return get_app_dir() / "Help"
 
 
-CONFIG_ENCODING = "utf-8"
+def get_locale_dir() -> Path:
+    """Folder holding the gettext catalogues (locale/<lang>/LC_MESSAGES/*.mo).
+
+    Resolved from the application folder, never from the current working
+    directory, so translations load whatever folder the program is started from.
+    """
+    for candidate in (get_app_dir() / "locale", Path(__file__).resolve().parent / "locale"):
+        if candidate.is_dir():
+            return candidate
+    return get_app_dir() / "locale"
+
+
+# Earlier format ([CONF] section, "database type" key...) -> common format
+LEGACY_KEYS = {
+    ("CONF", "language"): "language",
+    ("CONF", "database type"): "db_type",
+    ("CONF", "db_type"): "db_type",
+}
 
 
 def read_config_into(parser: configparser.RawConfigParser, path: Path = None) -> configparser.RawConfigParser:
-    """
-    Charge le fichier de configuration dans le parser fourni.
-
-    Le fichier est écrit en UTF-8, mais les anciennes versions l'écrivaient avec
-    l'encodage par défaut de Windows (cp1252, où « © » vaut l'octet 0xA9).
-    On essaie donc UTF-8, puis cp1252 : les deux formats restent lisibles.
-    """
-    path = path or get_config_path()
-    if not path.exists():
-        return parser
-
-    for encoding in (CONFIG_ENCODING, "cp1252"):
-        try:
-            with open(path, "r", encoding=encoding) as f:
-                parser.read_file(f, source=str(path))
-            return parser
-        except UnicodeDecodeError:
-            parser.clear()
-    # Dernier recours : ne jamais bloquer le démarrage à cause d'un caractère
-    with open(path, "r", encoding=CONFIG_ENCODING, errors="replace") as f:
-        parser.read_file(f, source=str(path))
-    return parser
+    """Load StampDatabase.cfg into parser, in the common format (see ConfigFile.py)."""
+    return ConfigFile.read_into(parser, path or get_config_path(), LEGACY_KEYS)
 
 
 def read_config() -> configparser.RawConfigParser:
-    """Lit stamp_album.cfg (retourne un parser vide si le fichier n'existe pas)."""
+    """Read StampDatabase.cfg (returns an empty [General] section if the file does not exist)."""
     return read_config_into(configparser.RawConfigParser())
 
 
+def write_config(parser: configparser.RawConfigParser):
+    """Write StampDatabase.cfg in the common format."""
+    ConfigFile.write(parser, get_config_path())
+
+
 def get_config_value(option: str, default: str = "") -> str:
-    """Retourne une option de la section [CONF], ou la valeur par défaut."""
+    """Value of a setting of the [General] section, or the default value."""
     parser = read_config()
-    if parser.has_option('CONF', option):
-        return parser.get('CONF', option)
+    if parser.has_option(ConfigFile.SECTION, option):
+        return parser.get(ConfigFile.SECTION, option)
     return default
 
 
 def get_db_type() -> str:
     """'sqlite' (par défaut) ou 'Access'."""
-    return get_config_value("database type", "sqlite")
+    return ConfigFile.normalize_db_type(get_config_value("db_type", "sqlite"))
 
 
 def get_db_extension(db_type: str = None) -> str:

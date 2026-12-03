@@ -57,6 +57,38 @@ class DeleteItemsCommand(QUndoCommand):
         for item in self.items:
             self.scene.removeItemNative(item)
 
+class EditTextCommand(QUndoCommand):
+    """Command recording the edition of a text item (text, font, alignment, HTML).
+
+    The item has already been modified when the command is created: the first
+    redo() (called by QUndoStack.push) re-applies the new state, which is harmless.
+    """
+
+    def __init__(self, item, old_state, text="Edit Text"):
+        super().__init__(text)
+        self.item = item
+        self.old_state = old_state
+        self.new_state = text_item_state(item)
+
+    def undo(self):
+        apply_text_item_state(self.item, self.old_state)
+
+    def redo(self):
+        apply_text_item_state(self.item, self.new_state)
+
+
+def text_item_state(item):
+    """Snapshot of everything the text dialogs can change on a QGraphicsTextItem."""
+    return (item.toHtml(), item.font(), item.textWidth())
+
+
+def apply_text_item_state(item, state):
+    html, font, width = state
+    item.setFont(font)
+    item.setHtml(html)
+    item.setTextWidth(width)
+
+
 class ResizeItemCommand(QUndoCommand):
     """Command to handle scaling/resizing a graphic item."""
 

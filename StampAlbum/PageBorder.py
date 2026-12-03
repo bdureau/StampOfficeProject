@@ -6,9 +6,9 @@ Provides customizable page border graphics items for stamp album pages.
 Author: Boris du Reau
 """
 
-from PyQt6.QtCore import Qt, QRectF
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QGraphicsItemGroup, QGraphicsRectItem, QGraphicsPathItem
-from PyQt6.QtGui import QPen, QBrush, QColor, QPainterPath
+from PyQt6.QtGui import QPen, QPainterPath
 
 
 class PageBorder(QGraphicsItemGroup):

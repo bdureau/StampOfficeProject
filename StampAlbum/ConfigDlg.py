@@ -2,24 +2,17 @@ from PageBorder import PageBorder
 from PyQt6 import QtGui
 from pathlib import Path
 from PyQt6.QtWidgets import (
-    QMessageBox, QGraphicsRectItem,
-    QGraphicsScene, QComboBox, QRadioButton, QButtonGroup, QGroupBox, QListWidgetItem,
-    QGraphicsView, QApplication, QLabel, QMainWindow, QMenuBar, QMenu, QHBoxLayout, QListView,
-    QToolBar, QGraphicsTextItem, QGraphicsItemGroup, QDialog, QPushButton, QListWidget,
-    QLineEdit, QFormLayout, QStatusBar, QTabWidget, QWidget, QVBoxLayout, QDialogButtonBox, QPlainTextEdit,
-    QFontComboBox, QSpinBox
+    QComboBox, QDialog,
+    QLineEdit, QFormLayout, QDialogButtonBox, QFontComboBox, QSpinBox
 )
 from PyQt6.QtGui import QFont
 import configparser
 import sys
-import gettext
-from AppLanguage import get_language
-from SAAppPaths import get_app_dir, get_config_path, list_countries, read_config_into
+from AppLanguage import translator
+from SAAppPaths import get_app_dir, get_config_path, list_countries, read_config_into, write_config
+import ConfigFile
 
-gettext.find("ConfigDlg")
-translate = gettext.translation('ConfigDlg', localedir='locale', languages=[get_language()], fallback=True)
-translate.install()
-_ = translate.gettext
+_ = translator('ConfigDlg')   # follows live language changes
 
 
 class ConfigDlg(QDialog):
@@ -107,6 +100,14 @@ class ConfigDlg(QDialog):
         self.marginSizeSpin.setSuffix(" mm")
         self.marginSizeSpin.setMaximumWidth(100)
 
+        # Automatic recovery copy interval (0 = disabled)
+        self.autosaveSpin = QSpinBox()
+        self.autosaveSpin.setRange(0, 120)
+        self.autosaveSpin.setValue(5)
+        self.autosaveSpin.setSuffix(" min")
+        self.autosaveSpin.setSpecialValueText(_("Disabled"))
+        self.autosaveSpin.setMaximumWidth(100)
+
         # Binding Margin Position
         self.marginPositionCombo = QComboBox()
         self.marginPositionCombo.setMaximumWidth(200)
@@ -149,75 +150,59 @@ class ConfigDlg(QDialog):
         flo.addRow(_("Default Font:"), self.selectedFontCombo)
         flo.addRow(_("Default Country:"), self.selectedCountryCombo)
         flo.addRow(_("Default Database:"), self.selectedDatabaseCombo)
+        flo.addRow(_("Automatic save:"), self.autosaveSpin)
         flo.addRow(bb)
 
         self.setLayout(flo)
         self.readConfig()
 
+    # Default values of the [General] section of stamp_album.cfg
+    DEFAULTS = {
+        "copyright": "CopyRight © Boris du Reau 2003-2026",
+        "language": "fr",
+        "paper_format": "A4",
+        "default_country": "France",
+        "border_style": PageBorder.STYLE_TRIPLE,
+        "margin_size": "19",
+        "margin_position": "left",
+        "default_font": "Arial",
+        "db_type": "sqlite",
+        "autosave_minutes": "5",
+    }
+
     def readConfig(self):
-        self.selectedDatabaseCombo.addItem("Access")
-        self.selectedDatabaseCombo.addItem("sqlite")
+        conf = {**self.DEFAULTS, **dict(self.configParser.items(ConfigFile.SECTION))}
 
-        db_type = "sqlite"
-        if self.configParser.has_option('CONF', 'database type'):
-            db_type = self.configParser.get('CONF', 'database type')
-        self.selectedDatabaseCombo.setCurrentText(db_type)
-
-        self.selectedDatabaseCombo.currentTextChanged.connect(self.refreshCountries)
+        self.selectedDatabaseCombo.addItem("SQLite", "sqlite")
+        self.selectedDatabaseCombo.addItem("Microsoft Access", "access")
+        db_type = ConfigFile.normalize_db_type(conf["db_type"])
+        self.selectedDatabaseCombo.setCurrentIndex(max(0, self.selectedDatabaseCombo.findData(db_type)))
+        self.selectedDatabaseCombo.currentIndexChanged.connect(
+            lambda _i: self.refreshCountries(self.selectedDatabaseCombo.currentData()))
         self.refreshCountries(db_type)
 
-        if self.configParser.has_section('CONF'):
-            conf = self.configParser['CONF']
-            if self.configParser.has_option('CONF', 'copyright'):
-                self.eCopyRight.setText(conf['copyright'])
-            if self.configParser.has_option('CONF', 'language'):
-                lang = conf['language']
-                idx = self.selectedLanguageCombo.findData(lang)
-                if idx != -1:
-                    self.selectedLanguageCombo.setCurrentIndex(idx)
-            if self.configParser.has_option('CONF', 'paper format'):
-                paper_fmt = conf['paper format']
-                idx = self.selectedPaperCombo.findData(paper_fmt)
-                if idx != -1:
-                    self.selectedPaperCombo.setCurrentIndex(idx)
-            if self.configParser.has_option('CONF', 'default country'):
-                self.selectedCountryCombo.setCurrentText(str(conf['default country']))
-            if self.configParser.has_option('CONF', 'type encadrement'):
-                border_type = conf['type encadrement']
-                index = self.selectedBorderCombo.findData(border_type)
-                if index != -1:
-                    self.selectedBorderCombo.setCurrentIndex(index)
-                else:
-                    self.selectedBorderCombo.setCurrentText(border_type)
-            if self.configParser.has_option('CONF', 'margin size'):
-                try:
-                    self.marginSizeSpin.setValue(int(float(conf['margin size'])))
-                except ValueError:
-                    self.marginSizeSpin.setValue(19)
-            if self.configParser.has_option('CONF', 'margin position'):
-                pos = conf['margin position'].lower()
-                idx = self.marginPositionCombo.findData(pos)
-                if idx != -1:
-                    self.marginPositionCombo.setCurrentIndex(idx)
-            if self.configParser.has_option('CONF', 'default font'):
-                font_name = conf['default font']
-                self.selectedFontCombo.setCurrentFont(QFont(font_name))
-            if self.configParser.has_option('CONF', 'database type'):
-                self.selectedDatabaseCombo.setCurrentText(str(conf['database type']))
+        self.eCopyRight.setText(conf["copyright"])
+        for combo, value in ((self.selectedLanguageCombo, conf["language"]),
+                             (self.selectedPaperCombo, conf["paper_format"]),
+                             (self.marginPositionCombo, conf["margin_position"].lower())):
+            idx = combo.findData(value)
+            if idx != -1:
+                combo.setCurrentIndex(idx)
+        self.selectedCountryCombo.setCurrentText(str(conf["default_country"]))
+        index = self.selectedBorderCombo.findData(conf["border_style"])
+        if index != -1:
+            self.selectedBorderCombo.setCurrentIndex(index)
         else:
-            self.configParser["CONF"] = {
-                "copyright": "CopyRight © Boris du Reau 2003-2026",
-                "language": "fr",
-                "paper format": self.PAPER_A4,
-                "default country": "France",
-                "type encadrement": PageBorder.STYLE_TRIPLE,
-                "margin size": "19",
-                "margin position": "left",
-                "default font": "Arial",
-                "database type": "sqlite"
-            }
-            with open(self.configFilePath, 'w', encoding="utf-8") as config:
-                self.configParser.write(config)
+            self.selectedBorderCombo.setCurrentText(conf["border_style"])
+        try:
+            self.marginSizeSpin.setValue(int(float(conf["margin_size"])))
+        except ValueError:
+            self.marginSizeSpin.setValue(19)
+        self.selectedFontCombo.setCurrentFont(QFont(conf["default_font"]))
+        try:
+            self.autosaveSpin.setValue(int(conf["autosave_minutes"]))
+        except ValueError:
+            self.autosaveSpin.setValue(5)
 
     def refreshCountries(self, db_type):
         """Reload the list of countries based on the selected database engine."""
@@ -229,25 +214,22 @@ class ConfigDlg(QDialog):
             self.selectedCountryCombo.setCurrentText(current)
 
     def saveConfig(self):
-        selected_lang = self.selectedLanguageCombo.currentData() or "fr"
-        selected_paper = self.selectedPaperCombo.currentData() or self.PAPER_A4
-        selected_border = self.selectedBorderCombo.currentData() or self.selectedBorderCombo.currentText()
-        selected_font = self.selectedFontCombo.currentText()
-        selected_pos = self.marginPositionCombo.currentData() or "left"
-
-        self.configParser["CONF"] = {
+        values = {
+            "language": self.selectedLanguageCombo.currentData() or "fr",
+            "db_type": self.selectedDatabaseCombo.currentData() or "sqlite",
             "copyright": self.eCopyRight.text(),
-            "language": selected_lang,
-            "paper format": selected_paper,
-            "default country": self.selectedCountryCombo.currentText(),
-            "type encadrement": selected_border,
-            "margin size": str(self.marginSizeSpin.value()),
-            "margin position": selected_pos,
-            "default font": selected_font,
-            "database type": self.selectedDatabaseCombo.currentText()
+            "paper_format": self.selectedPaperCombo.currentData() or self.PAPER_A4,
+            "default_country": self.selectedCountryCombo.currentText(),
+            "border_style": self.selectedBorderCombo.currentData() or self.selectedBorderCombo.currentText(),
+            "margin_size": str(self.marginSizeSpin.value()),
+            "margin_position": self.marginPositionCombo.currentData() or "left",
+            "default_font": self.selectedFontCombo.currentText(),
+            "autosave_minutes": str(self.autosaveSpin.value()),
         }
-        with open(self.configFilePath, 'w', encoding="utf-8") as config:
-            self.configParser.write(config)
+        for key, value in values.items():
+            self.configParser.set(ConfigFile.SECTION, key, value)
+        # Common format; other sections ([Recent]) are kept
+        write_config(self.configParser)
 
     def accept(self):
         self.saveConfig()

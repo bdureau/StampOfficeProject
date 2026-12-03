@@ -10,13 +10,11 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=cp1252\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: pygettext.py 1.5\n"
 
-
-#: StampDatabase.py:307 StampDatabase.py:311 StampDatabase.py:1175
-#: StampDatabase.py:1181
+#: StampDatabase.py:307 StampDatabase.py:311 StampDatabase.py:1175 StampDatabase.py:1181
 msgid "All"
 msgstr "Toutes"
 
@@ -54,7 +52,7 @@ msgstr "Nom du catalogue:"
 
 #: StampDatabase.py:414
 msgid "French"
-msgstr "Français"
+msgstr "FranÃ§ais"
 
 #: StampDatabase.py:415
 msgid "English"
@@ -62,7 +60,7 @@ msgstr "Anglais"
 
 #: StampDatabase.py:422 StampDatabase.py:482
 msgid "Data Language:"
-msgstr "Langue des données:"
+msgstr "Langue des donnÃ©es:"
 
 #: StampDatabase.py:427
 msgid "Column missing in database db_info table."
@@ -70,7 +68,7 @@ msgstr "Colonne absente de la base dans la table db_info"
 
 #: StampDatabase.py:459
 msgid "Create New Empty SQLite Database"
-msgstr "Créer une base SQLite vide"
+msgstr "CrÃ©er une base SQLite vide"
 
 #: StampDatabase.py:466
 msgid "e.g. Monaco, Belgium..."
@@ -82,7 +80,7 @@ msgstr "Pays / Nom base:"
 
 #: StampDatabase.py:510
 msgid "Select CSV Delimiter:"
-msgstr "Choisir le délimiteur CSV"
+msgstr "Choisir le dÃ©limiteur CSV"
 
 #: StampDatabase.py:512
 msgid "Comma ( , )"
@@ -94,7 +92,7 @@ msgstr "Point virgule ( ; )"
 
 #: StampDatabase.py:534
 msgid "Application Configuration"
-msgstr "Configuration de l\'Application"
+msgstr "Configuration de l'Application"
 
 #: StampDatabase.py:558
 msgid "Language:"
@@ -110,11 +108,11 @@ msgstr "Erreur de Configuration MS Access"
 
 #: StampDatabase.py:664
 msgid "<b>Microsoft Access is not configured properly or drivers are missing.</b><br><br>Please refer to the application documentation to install the required 64-bit ODBC Access drivers (<code>accessdatabaseengine_X64.exe /quiet</code>).<br><br>MS Access features have been disabled. The application will revert to SQLite mode."
-msgstr "<b>Microsoft Access n\'est pas configuré correctement ou les drivers ne sont pas installé.</b><br><br>Merci de vous référer à la documentation de l\'application pour installer le driver ODBC Access 64-bit (<code>accessdatabaseengine_X64.exe /quiet</code>).<br><br>Les fonctions MS Access ont été désactivés. L\'application repasse en mode SQLite."
+msgstr "<b>Microsoft Access n'est pas configurÃ© correctement ou les drivers ne sont pas installÃ©.</b><br><br>Merci de vous rÃ©fÃ©rer Ã  la documentation de l'application pour installer le driver ODBC Access 64-bit (<code>accessdatabaseengine_X64.exe /quiet</code>).<br><br>Les fonctions MS Access ont Ã©tÃ© dÃ©sactivÃ©s. L'application repasse en mode SQLite."
 
 #: StampDatabase.py:676
 msgid "Database Selection"
-msgstr "Choix Base de données"
+msgstr "Choix Base de donnÃ©es"
 
 #: StampDatabase.py:679
 msgid "Active Country Database:"
@@ -130,23 +128,23 @@ msgstr "Type:"
 
 #: StampDatabase.py:698 StampDatabase.py:778
 msgid "Year:"
-msgstr "Année:"
+msgstr "AnnÃ©e:"
 
 #: StampDatabase.py:703
-msgid "Catalog N°:"
-msgstr "N° Catalogue:"
+msgid "Catalog NÂ°:"
+msgstr "NÂ° Catalogue:"
 
 #: StampDatabase.py:705
 msgid "e.g. 154..."
 msgstr "e.g. 154..."
 
 #: StampDatabase.py:721
-msgid "Yvert N°"
-msgstr "N° Yvert"
+msgid "Yvert NÂ°"
+msgstr "NÂ° Yvert"
 
 #: StampDatabase.py:722
 msgid "Year"
-msgstr "Année"
+msgstr "AnnÃ©e"
 
 #: StampDatabase.py:723
 msgid "Type"
@@ -170,19 +168,19 @@ msgstr "Pas de Photo Disponible"
 
 #: StampDatabase.py:750
 msgid "Stamp Catalogue Record Editor"
-msgstr "Modification d\'enregistrement StampCatalogue"
+msgstr "Modification d'enregistrement StampCatalogue"
 
 #: StampDatabase.py:776
-msgid "Yvert N°:"
-msgstr "N° Yvert:"
+msgid "Yvert NÂ°:"
+msgstr "NÂ° Yvert:"
 
 #: StampDatabase.py:777
-msgid "Sub N° / Variant:"
-msgstr "Sub N° / Variété:"
+msgid "Sub NÂ° / Variant:"
+msgstr "Sub NÂ° / VariÃ©tÃ©:"
 
 #: StampDatabase.py:779
 msgid "Category / Type:"
-msgstr "Catégorie / type:"
+msgstr "CatÃ©gorie / type:"
 
 #: StampDatabase.py:780
 msgid "Value / Color:"
@@ -202,15 +200,15 @@ msgstr "Hauteur (mm):"
 
 #: StampDatabase.py:785
 msgid "Sequence:"
-msgstr "Séquence:"
+msgstr "SÃ©quence:"
 
 #: StampDatabase.py:786
 msgid "ASCII Sequence:"
-msgstr "Séquence ASCII:"
+msgstr "SÃ©quence ASCII:"
 
 #: StampDatabase.py:788
 msgid "Apply Record Modification"
-msgstr "Appliquer les modifications de l\'enregistrement"
+msgstr "Appliquer les modifications de l'enregistrement"
 
 #: StampDatabase.py:799
 msgid "Add Stamp Record"
@@ -258,7 +256,7 @@ msgstr "&Editer"
 
 #: StampDatabase.py:855 StampDatabase.py:918
 msgid "&Undo"
-msgstr "Défaire"
+msgstr "DÃ©faire"
 
 #: StampDatabase.py:859 StampDatabase.py:922
 msgid "&Redo"
@@ -275,6 +273,7 @@ msgstr "Utile"
 #: StampDatabase.py:322
 msgid "Translate XLSX File..."
 msgstr "Tranduction fichier XLSX..."
+
 #: StampDatabase.py:864 StampDatabase.py:927
 msgid "&Config"
 msgstr "&Config"
@@ -297,7 +296,7 @@ msgstr "A propos de StampDatabase"
 
 #: StampDatabase.py:942
 msgid "Main Toolbar"
-msgstr "Barre d\'outils principale"
+msgstr "Barre d'outils principale"
 
 #: StampDatabase.py:958
 msgid "Select MS Access Database"
@@ -309,7 +308,7 @@ msgstr "Le fichier existe"
 
 #: StampDatabase.py:1012
 msgid "Table Import Notice"
-msgstr "Notification d\'import de table"
+msgstr "Notification d'import de table"
 
 #: StampDatabase.py:1013
 msgid "Could not fully replicate Stamp_List table:"
@@ -317,7 +316,7 @@ msgstr "Impossible de repliquer entierement la table Stamp_List:"
 
 #: StampDatabase.py:1052 StampDatabase.py:1538
 msgid "Import Success"
-msgstr "Succès de l\'import"
+msgstr "SuccÃ¨s de l'import"
 
 #: StampDatabase.py:1057
 msgid "Conversion Error"
@@ -325,11 +324,11 @@ msgstr "Erreur de conversion"
 
 #: StampDatabase.py:1057
 msgid "Error importing Access database:"
-msgstr "Erreur d\'importation de la base Access:"
+msgstr "Erreur d'importation de la base Access:"
 
 #: StampDatabase.py:1062
 msgid "Creating a new database is only supported for SQLite."
-msgstr "La création est uniquement possible pour SQLite."
+msgstr "La crÃ©ation est uniquement possible pour SQLite."
 
 #: StampDatabase.py:1062
 msgid "SQLite Only"
@@ -337,7 +336,7 @@ msgstr "SQLite uniquement"
 
 #: StampDatabase.py:1070
 msgid "Country name cannot be empty."
-msgstr "Le nom du pays ne peut pas étre vide."
+msgstr "Le nom du pays ne peut pas Ã©tre vide."
 
 #: StampDatabase.py:1070 StampDatabase.py:1075
 msgid "Error"
@@ -345,11 +344,11 @@ msgstr "Erreur"
 
 #: StampDatabase.py:1075
 msgid "A database for this country already exists."
-msgstr "Une base de données pour ce pays existe déjà."
+msgstr "Une base de donnÃ©es pour ce pays existe dÃ©jÃ ."
 
 #: StampDatabase.py:1122
 msgid "Success"
-msgstr "Succès"
+msgstr "SuccÃ¨s"
 
 #: StampDatabase.py:1287
 msgid "New Stamp Description"
@@ -365,15 +364,15 @@ msgstr "Confirmer la suppression"
 
 #: StampDatabase.py:1360
 msgid "Database changes saved successfully."
-msgstr "Les modifications de la base sauvegardées avec succès."
+msgstr "Les modifications de la base sauvegardÃ©es avec succÃ¨s."
 
 #: StampDatabase.py:1360
 msgid "Saved"
-msgstr "Sauvegardé"
+msgstr "SauvegardÃ©"
 
 #: StampDatabase.py:1367
 msgid "Unsaved Changes"
-msgstr "Changements non sauvegardé"
+msgstr "Changements non sauvegardÃ©"
 
 #: StampDatabase.py:1368
 msgid "You have unsaved database changes. Do you want to save them now?"
@@ -385,11 +384,11 @@ msgstr "Importer fichier CSV"
 
 #: StampDatabase.py:1542
 msgid "Error importing CSV:"
-msgstr "Erreur d\'importation du CSV:"
+msgstr "Erreur d'importation du CSV:"
 
 #: StampDatabase.py:1542
 msgid "Import Error"
-msgstr "Erreur d\'importation"
+msgstr "Erreur d'importation"
 
 #: StampDatabase.py:1557
 msgid "Export CSV File"
@@ -397,19 +396,19 @@ msgstr "Exporter fichier CSV"
 
 #: StampDatabase.py:1573
 msgid "Catalogue exported to CSV successfully."
-msgstr "Le Catalogue a été expoté en CSV avec succès."
+msgstr "Le Catalogue a Ã©tÃ© expotÃ© en CSV avec succÃ¨s."
 
 #: StampDatabase.py:1573
 msgid "Export Success"
-msgstr "Succés de l\'export"
+msgstr "SuccÃ©s de l'export"
 
 #: StampDatabase.py:1575
 msgid "Error exporting CSV:"
-msgstr "Erreur lors de l\'export en CSV:"
+msgstr "Erreur lors de l'export en CSV:"
 
 #: StampDatabase.py:1575
 msgid "Export Error"
-msgstr "Erreur d\'export"
+msgstr "Erreur d'export"
 
 #: StampDatabase.py:1602
 msgid "Configuration"
@@ -420,8 +419,8 @@ msgid ""
 "Configuration updated successfully.\n"
 "Note: Changing the language may require restarting the application."
 msgstr ""
-"Configuration mise à jour avec succès.\n"
-"Pour info: Changer la langue demande un redémarage de l\'application."
+"Configuration mise Ã  jour avec succÃ¨s.\n"
+"Pour info: Changer la langue demande un redÃ©marage de l'application."
 
 #: StampDatabase.py:1611
 msgid "Manual Error"
@@ -433,5 +432,93 @@ msgstr "Le fichier du manuel utilisateur est absent."
 
 #: StampDatabase.py:1618
 msgid "<b>StampDatabase</b><br>Catalogue Administration Tool<br>Version 1.0.0 (2002-2026)<br>Author: Boris du Reau<br><br>Part of the StampAlbum Suite."
-msgstr "<b>StampDatabase</b><br>Outils d\'Administration du Catalogue<br>Version 1.0.0 (2002-2026)<br>Auteur: Boris du Reau<br><br>Part of the StampAlbum Suite."
+msgstr "<b>StampDatabase</b><br>Outils d'Administration du Catalogue<br>Version 1.0.0 (2002-2026)<br>Auteur: Boris du Reau<br><br>Part of the StampAlbum Suite."
 
+msgid "Drag and drop an image file here to assign it to the current stamp."
+msgstr "Glissez-dÃ©posez un fichier image ici pour l'associer au timbre courant."
+
+msgid "Import Excel (XLSX)..."
+msgstr "Importer Excel (XLSX)..."
+
+msgid "Export Excel (XLSX)..."
+msgstr "Exporter Excel (XLSX)..."
+
+msgid "Warning"
+msgstr "Attention"
+
+msgid "Please select or specify a stamp record number before dropping an image."
+msgstr "SÃ©lectionnez ou indiquez un numÃ©ro de timbre avant de dÃ©poser une image."
+
+msgid "No active country database selected."
+msgstr "Aucune base pays n'est sÃ©lectionnÃ©e."
+
+msgid "Confirm Overwrite"
+msgstr "Confirmer le remplacement"
+
+msgid "Are you sure you want to delete {count} selected stamp records?"
+msgstr "Voulez-vous vraiment supprimer les {count} timbres sÃ©lectionnÃ©s ?"
+
+msgid ""
+"An image for this stamp already exists ({name}).\n"
+"Do you want to overwrite it?"
+msgstr ""
+"Une image existe dÃ©jÃ  pour ce timbre ({name}).\n"
+"Voulez-vous la remplacer ?"
+
+msgid ""
+"Image saved successfully as:\n"
+"{name}"
+msgstr ""
+"Image enregistrÃ©e sous :\n"
+"{name}"
+
+msgid "SQLite database '{name}.db' already exists. Do you want to overwrite it?"
+msgstr "La base SQLite Â« {name}.db Â» existe dÃ©jÃ . Voulez-vous la remplacer ?"
+
+msgid "MS Access database '{name}' successfully imported and converted to SQLite!"
+msgstr "La base MS Access Â« {name} Â» a Ã©tÃ© importÃ©e et convertie en SQLite."
+
+msgid "New SQLite database '{name}.db' created successfully."
+msgstr "Nouvelle base SQLite Â« {name}.db Â» crÃ©Ã©e."
+
+msgid "Failed to save image:"
+msgstr "Impossible d'enregistrer l'image :"
+
+msgid "Mount boxes (pochettes)"
+msgstr "Pochettes"
+
+msgid "Mount boxes (pochettes)..."
+msgstr "Pochettes..."
+
+msgid "Add"
+msgstr "Ajouter"
+
+msgid "Delete"
+msgstr "Supprimer"
+
+msgid "Mount boxes offered by Stamp Album. Sizes in millimetres; the name follows the size unless you type another one."
+msgstr "Pochettes proposÃ©es par Stamp Album. Dimensions en millimÃ¨tres ; le nom suit les dimensions, sauf si vous en tapez un autre."
+
+msgid "Name"
+msgstr "Nom"
+
+msgid "Width (mm)"
+msgstr "Largeur (mm)"
+
+msgid "Height (mm)"
+msgstr "Hauteur (mm)"
+
+msgid "The master database could not be opened:"
+msgstr "La base principale (master) n'a pas pu Ãªtre ouverte :"
+
+msgid "Delete {n} mount box(es)? Albums already created keep their stamps and sizes."
+msgstr "Supprimer {n} pochette(s) ? Les albums dÃ©jÃ  crÃ©Ã©s gardent leurs timbres et leurs dimensions."
+
+msgid "The changes could not be saved:"
+msgstr "Les modifications n'ont pas pu Ãªtre enregistrÃ©es :"
+
+msgid "Line {n}: a name and sizes greater than 0 are required."
+msgstr "Ligne {n} : un nom et des dimensions supÃ©rieures Ã  0 sont nÃ©cessaires."
+
+msgid "The name '{name}' is used twice."
+msgstr "Le nom Â« {name} Â» est utilisÃ© deux fois."

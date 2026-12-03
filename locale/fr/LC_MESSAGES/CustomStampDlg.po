@@ -75,3 +75,6 @@ msgstr "Dimensions invalides"
 #: CustomStampDlg.py:169
 msgid "Width and height must be positive numbers (mm)."
 msgstr "La largeur et la hauteur doivent être des nombres positifs (mm)."
+
+msgid "Drop image here"
+msgstr "Déposez l'image ici"

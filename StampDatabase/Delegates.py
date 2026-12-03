@@ -35,6 +35,6 @@ class TypeDelegate(QStyledItemDelegate):
         new_text = editor.currentText().strip()
         model.setData(index, new_text, Qt.ItemDataRole.EditRole)
 
+        # Saving is done by MainWindow._on_table_item_changed (itemChanged signal)
         if self.main_window:
             self.main_window.edit_type.setCurrentText(new_text)
-            self.main_window._on_apply_record_edit()

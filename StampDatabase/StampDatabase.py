@@ -15,7 +15,7 @@ import shutil  # Requis pour la méthode handle_dropped_image
 from DropImageLabel import DropImageLabel
 
 from PyQt6 import QtGui
-from PyQt6.QtCore import Qt, QUrl
+from PyQt6.QtCore import Qt, QUrl, QTimer
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QComboBox, QLabel, QTableWidget, QTableWidgetItem, QPushButton,
@@ -36,11 +36,12 @@ import translateXLSXDatabase
 
 # Localization setup
 import gettext
+from SDAppPaths import get_locale_dir, get_config_path
 from SDAppLanguage import get_language
 
 gettext.find("StampDatabase")
 translate = gettext.translation(
-    'StampDatabase', localedir='locale', languages=[get_language()], fallback=True
+    'StampDatabase', localedir=str(get_locale_dir()), languages=[get_language()], fallback=True
 )
 translate.install()
 _ = translate.gettext
@@ -56,7 +57,7 @@ class MainWindow(QMainWindow):
 
         self.base_dir = self._get_app_dir()
         self.db_dir = self.base_dir / "Databases"
-        self.config_manager = StampDatabaseConfig.AppConfigManager(self.base_dir / "StampDatabase.cfg")
+        self.config_manager = StampDatabaseConfig.AppConfigManager(get_config_path())
         self.current_db_type = self.config_manager.db_type
         self.db_adapter = None
         self.current_country = None
@@ -117,7 +118,7 @@ class MainWindow(QMainWindow):
             reply = QMessageBox.question(
                 self,
                 _("Confirm Overwrite"),
-                _(f"An image for this stamp already exists ({existing_file.name}).\nDo you want to overwrite it?"),
+                _("An image for this stamp already exists ({name}).\nDo you want to overwrite it?").format(name=existing_file.name),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No
             )
@@ -143,7 +144,7 @@ class MainWindow(QMainWindow):
             QMessageBox.information(
                 self,
                 _("Success"),
-                _(f"Image saved successfully as:\n{target_filename}")
+                _("Image saved successfully as:\n{name}").format(name=target_filename)
             )
         except Exception as e:
             QMessageBox.critical(
@@ -239,6 +240,8 @@ class MainWindow(QMainWindow):
         self.table.setSelectionMode(QTableWidget.SelectionMode.ExtendedSelection)
         self.table.setSortingEnabled(True)
         self.table.itemSelectionChanged.connect(self._on_stamp_selected)
+        # Cells edited directly in the table are saved (undoable, like the form)
+        self.table.itemChanged.connect(self._on_table_item_changed)
         splitter.addWidget(self.table)
 
         # Right Panel
@@ -400,6 +403,11 @@ class MainWindow(QMainWindow):
         self.act_translate_xlsx.setIcon(QIcon(str(self.base_dir / "Images" / "translate_xlsx.png")))
         self.act_translate_xlsx.triggered.connect(self.translate_xlsx_catalogue)
         utilities_menu.addAction(self.act_translate_xlsx)
+        utilities_menu.addSeparator()
+        self.act_pochettes = QAction(_("Mount boxes (pochettes)..."), self)
+        self.act_pochettes.setIcon(QIcon(str(self.base_dir / "Images" / "stamp.png")))
+        self.act_pochettes.triggered.connect(self.open_pochettes)
+        utilities_menu.addAction(self.act_pochettes)
 
         # Config
         config_menu = menubar.addMenu(_("&Config"))
@@ -462,7 +470,7 @@ class MainWindow(QMainWindow):
         if out_path.exists():
             reply = QMessageBox.question(
                 self, _("File Exists"),
-                _(f"SQLite database '{country_name}.db' already exists. Do you want to overwrite it?"),
+                _("SQLite database '{name}.db' already exists. Do you want to overwrite it?").format(name=country_name),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
             )
             if reply != QMessageBox.StandardButton.Yes:
@@ -520,7 +528,7 @@ class MainWindow(QMainWindow):
             if idx != -1:
                 self.combo_country.setCurrentIndex(idx)
 
-            QMessageBox.information(self, _("Import Success"), _(f"MS Access database '{country_name}' successfully imported and converted to SQLite!"))
+            QMessageBox.information(self, _("Import Success"), _("MS Access database '{name}' successfully imported and converted to SQLite!").format(name=country_name))
         except Exception as e:
             QMessageBox.critical(self, _("Conversion Error"), f"{_('Error importing Access database:')}\n{str(e)}")
 
@@ -534,7 +542,7 @@ class MainWindow(QMainWindow):
             data = dialog.get_data()
             country = data["country"]
             if not country:
-                QMessageBox.warning(self, _("Error"), _("Collection name cannot be empty."))
+                QMessageBox.warning(self, _("Error"), _("Country name cannot be empty."))
                 return
 
             db_path = self.db_dir / f"{country}.db"
@@ -566,7 +574,7 @@ class MainWindow(QMainWindow):
             idx = self.combo_country.findText(country)
             if idx != -1:
                 self.combo_country.setCurrentIndex(idx)
-            QMessageBox.information(self, _("Success"), _(f"New SQLite database '{country}.db' created successfully."))
+            QMessageBox.information(self, _("Success"), _("New SQLite database '{name}.db' created successfully.").format(name=country))
 
     def open_db_info(self):
         if not self.db_adapter:
@@ -641,6 +649,7 @@ class MainWindow(QMainWindow):
             search_nbr=self.edit_search_nbr.text().strip()
         )
 
+        self.table.blockSignals(True)   # filling the table is not an edit
         self.table.setRowCount(0)
         for row_idx, stamp in enumerate(stamps):
             key, nbr, year, stype, valcolor, desc1, desc, width, height, seq, ascii_seq, sub_nbr = stamp
@@ -657,6 +666,7 @@ class MainWindow(QMainWindow):
             self.table.setItem(row_idx, 5, QTableWidgetItem(str(desc or "")))
             self.table.item(row_idx, 0).setData(Qt.ItemDataRole.UserRole, stamp)
 
+        self.table.blockSignals(False)
         self.table.setSortingEnabled(True)
         if self.table.rowCount() > 0:
             self.table.selectRow(0)
@@ -683,6 +693,50 @@ class MainWindow(QMainWindow):
         self.edit_sequence.setText(str(seq or ""))
         self.edit_ascii_seq.setText(str(ascii_seq or ""))
         self._load_stamp_image(nbr, stype, sub_nbr)
+
+    # Table column -> index in the stamp record tuple
+    TABLE_COLUMN_FIELDS = {0: 1, 1: 2, 2: 3, 3: 4, 4: 5, 5: 6}
+
+    def _on_table_item_changed(self, item):
+        """A cell was edited in the table: record the change like the form does."""
+        if not self.db_adapter or item is None:
+            return
+        field = self.TABLE_COLUMN_FIELDS.get(item.column())
+        key_item = self.table.item(item.row(), 0)
+        old_data = key_item.data(Qt.ItemDataRole.UserRole) if key_item is not None else None
+        if field is None or not old_data:
+            return
+        new_value = item.text().strip()
+        if str(old_data[field] or "") == new_value:
+            return
+        new_data = list(old_data)
+        new_data[field] = new_value
+        new_data = tuple(new_data)
+        # Deferred: the table is rebuilt by the command, not inside its own signal
+        QTimer.singleShot(0, lambda: self.undo_stack.push(
+            UpdateStampCommand(self, old_data[0], old_data, new_data)))
+
+    def reload_filters_and_table(self):
+        """Refresh the type/year filters (an import may add new ones) and the table."""
+        if not self.db_adapter:
+            return
+        current_type, current_year = self.combo_type.currentText(), self.combo_year.currentText()
+        for combo, values in ((self.combo_type, self.db_adapter.load_types()),
+                              (self.combo_year, [str(y) for y in self.db_adapter.load_years()])):
+            combo.blockSignals(True)
+            combo.clear()
+            combo.addItem(_("All"))
+            combo.addItems(values)
+            combo.blockSignals(False)
+        self.combo_type.setCurrentText(current_type)
+        self.combo_year.setCurrentText(current_year)
+        self.edit_type.blockSignals(True)
+        current_edit_type = self.edit_type.currentText()
+        self.edit_type.clear()
+        self.edit_type.addItems(self.db_adapter.load_types())
+        self.edit_type.setCurrentText(current_edit_type)
+        self.edit_type.blockSignals(False)
+        self._refresh_table()
 
     def _on_apply_record_edit(self):
         selected_rows = self.table.selectedItems()
@@ -757,7 +811,7 @@ class MainWindow(QMainWindow):
         if count == 0:
             return
 
-        msg = _("Are you sure you want to delete 1 selected stamp record?") if count == 1 else _(f"Are you sure you want to delete {count} selected stamp records?")
+        msg = _("Are you sure you want to delete 1 selected stamp record?") if count == 1 else _("Are you sure you want to delete {count} selected stamp records?").format(count=count)
         reply = QMessageBox.question(self, _("Confirm Delete"), msg, QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         if reply == QMessageBox.StandardButton.Yes:
             cmd = DeleteStampsCommand(self, stamps_to_delete)
@@ -770,6 +824,7 @@ class MainWindow(QMainWindow):
         _, nbr, year, stype, valcolor, desc1, desc, width, height, seq, ascii_seq, sub_nbr = stamp_data
         self.db_adapter.update_stamp(key, nbr, year, stype, valcolor, desc1, desc, width, height, seq, ascii_seq, sub_nbr)
         self._refresh_table()
+        self._select_stamp_by_key_or_nbr(key, nbr)   # keep the edited record selected
 
         current_val = self.edit_type.currentText()
         self.edit_type.blockSignals(True)
@@ -881,16 +936,18 @@ class MainWindow(QMainWindow):
     def _select_stamp_by_key_or_nbr(self, target_key: str, target_nbr: str):
         if not self.table or self.table.rowCount() == 0:
             return
-        for row in range(self.table.rowCount()):
-            item_nbr = self.table.item(row, 0)
-            if not item_nbr:
-                continue
-            stamp_data = item_nbr.data(Qt.ItemDataRole.UserRole)
-            if stamp_data and (str(stamp_data[0]) == str(target_key) or str(stamp_data[1]) == str(target_nbr)):
-                self.table.selectRow(row)
-                self.table.scrollToItem(item_nbr, QTableWidget.ScrollHint.EnsureVisible)
-                self._on_stamp_selected()
-                break
+        # The record key first (unique), the number only as a fallback
+        for field, target in ((0, target_key), (1, target_nbr)):
+            for row in range(self.table.rowCount()):
+                item_nbr = self.table.item(row, 0)
+                if not item_nbr:
+                    continue
+                stamp_data = item_nbr.data(Qt.ItemDataRole.UserRole)
+                if stamp_data and str(stamp_data[field]) == str(target):
+                    self.table.selectRow(row)
+                    self.table.scrollToItem(item_nbr, QTableWidget.ScrollHint.EnsureVisible)
+                    self._on_stamp_selected()
+                    return
 
     def import_csv(self):
         ImportExport.import_csv(self)
@@ -906,6 +963,11 @@ class MainWindow(QMainWindow):
 
     def translate_xlsx_catalogue(self):
         translateXLSXDatabase.translate_xlsx_interactive(self)
+
+    def open_pochettes(self):
+        """Manage the mount boxes (table StampBox of the master database) used by Stamp Album."""
+        from SDPochettes import PochettesDialog
+        PochettesDialog(self.db_dir, self.current_db_type, self).exec()
 
     def open_config(self):
         StampDatabaseConfig.open_config(self)
@@ -934,6 +996,10 @@ class MainWindow(QMainWindow):
 
 if __name__ == '__main__':
     app = QApplication(sys.argv)
+    # Unexpected errors: message + log (…/StampDatabase/error.log) instead of closing
+    import ErrorHandler
+    ErrorHandler.install("StampDatabase", get_locale_dir(), get_language)
     window = MainWindow()
+    ErrorHandler.set_window(window)
     window.show()
     sys.exit(app.exec())

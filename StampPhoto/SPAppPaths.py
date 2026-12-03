@@ -107,7 +107,7 @@ def get_help_dir() -> Path:
     return get_resource_dir("Help")
 
 
-def get_locale_dir(domain: str = "stampphoto", lang: str = None) -> Path:
+def get_locale_dir(domain: str = "StampPhoto", lang: str = None) -> Path:
     """The locale folder that holds the catalogue of the language
     (locale/<lang>/LC_MESSAGES/<domain>.mo), otherwise the first locale folder."""
     folders = resource_dirs("locale")
@@ -133,7 +133,7 @@ def get_config_path(filename: str) -> Path:
     return user_dir / filename
 
 
-def diagnostic_report(domain: str = "stampphoto", lang: str = None, files=()) -> str:
+def diagnostic_report(domain: str = "StampPhoto", lang: str = None, files=()) -> str:
     """Text describing where the resources were found (StampPhoto --diag)."""
     lines = [
         f"Frozen executable: {is_frozen()}",

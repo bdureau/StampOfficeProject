@@ -10,10 +10,9 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=cp1252\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: pygettext.py 1.5\n"
-
 
 #: StampCatalogue.py:90
 msgid "Settings"
@@ -35,14 +34,13 @@ msgstr "Confirmer"
 msgid "Cancel"
 msgstr "Annuler"
 
-#: StampCatalogue.py:242 StampCatalogue.py:246 StampCatalogue.py:735
-#: StampCatalogue.py:741
+#: StampCatalogue.py:242 StampCatalogue.py:246 StampCatalogue.py:735 StampCatalogue.py:741
 msgid "All"
 msgstr "Toutes"
 
 #: StampCatalogue.py:269
 msgid "Create New Collection"
-msgstr "Créer Nouvelle Collection"
+msgstr "CrÃ©er Nouvelle Collection"
 
 #: StampCatalogue.py:276
 msgid "e.g. France Mint 1900-1950"
@@ -66,7 +64,7 @@ msgstr "Nouvelle Collection..."
 
 #: StampCatalogue.py:390
 msgid "Create a new collection"
-msgstr "Créer une nouvelle collection"
+msgstr "CrÃ©er une nouvelle collection"
 
 #: StampCatalogue.py:395 StampCatalogue.py:709
 msgid "Delete Collection"
@@ -90,7 +88,7 @@ msgstr "Configuration..."
 
 #: StampCatalogue.py:408
 msgid "Configure application settings"
-msgstr "Configurer les paramètres de l'\application"
+msgstr "Configurer les paramÃ¨tres de l'application"
 
 #: StampCatalogue.py:413
 msgid "User Manual"
@@ -134,7 +132,7 @@ msgstr "Aide"
 
 #: StampCatalogue.py:456
 msgid "Main Toolbar"
-msgstr "Barre d\'outil principale"
+msgstr "Barre d'outil principale"
 
 #: StampCatalogue.py:475
 msgid "Collection Selection"
@@ -154,23 +152,23 @@ msgstr "Type:"
 
 #: StampCatalogue.py:495 StampCatalogue.py:550
 msgid "Year:"
-msgstr "Année:"
+msgstr "AnnÃ©e:"
 
 #: StampCatalogue.py:500
-msgid "Catalog N°:"
-msgstr "N° Catalogue:"
+msgid "Catalog NÂ°:"
+msgstr "NÂ° Catalogue:"
 
 #: StampCatalogue.py:502
 msgid "e.g. 154..."
 msgstr "e.g. 154..."
 
 #: StampCatalogue.py:516 StampCatalogue.py:1022
-msgid "Yvert N°"
-msgstr "N° Yvert"
+msgid "Yvert NÂ°"
+msgstr "NÂ° Yvert"
 
 #: StampCatalogue.py:517 StampCatalogue.py:1023
 msgid "Year"
-msgstr "Année"
+msgstr "AnnÃ©e"
 
 #: StampCatalogue.py:518 StampCatalogue.py:1024
 msgid "Type"
@@ -194,11 +192,11 @@ msgstr "Pas de photo disponible"
 
 #: StampCatalogue.py:541
 msgid "Stamp Details"
-msgstr "Détails du timbre"
+msgstr "DÃ©tails du timbre"
 
 #: StampCatalogue.py:551
-msgid "Yvert N°:"
-msgstr "N° Yvert:"
+msgid "Yvert NÂ°:"
+msgstr "NÂ° Yvert:"
 
 #: StampCatalogue.py:552
 msgid "Value / Color:"
@@ -212,14 +210,13 @@ msgstr "Description 1:"
 msgid "Collection Status"
 msgstr "Etat de la Collection"
 
-#: StampCatalogue.py:563 StampCatalogue.py:775 StampCatalogue.py:815
-#: StampCatalogue.py:968
+#: StampCatalogue.py:563 StampCatalogue.py:775 StampCatalogue.py:815 StampCatalogue.py:968
 msgid "Not Owned"
-msgstr "Non possédé"
+msgstr "Non possÃ©dÃ©"
 
 #: StampCatalogue.py:564 StampCatalogue.py:778
 msgid "Owned"
-msgstr "Possédé"
+msgstr "PossÃ©dÃ©"
 
 #: StampCatalogue.py:565 StampCatalogue.py:780 StampCatalogue.py:997
 msgid "Manco (Wanted)"
@@ -227,19 +224,19 @@ msgstr "Manco"
 
 #: StampCatalogue.py:566
 msgid "Ordered"
-msgstr "Commandé"
+msgstr "CommandÃ©"
 
 #: StampCatalogue.py:571 StampCatalogue.py:810
 msgid "Mint Never Hinged (** MNH)"
-msgstr "Neuf sans charnière (**)"
+msgstr "Neuf sans charniÃ¨re (**)"
 
 #: StampCatalogue.py:572
 msgid "Mint Hinged (* MH)"
-msgstr "Neuf avec charnière (*)"
+msgstr "Neuf avec charniÃ¨re (*)"
 
 #: StampCatalogue.py:573
 msgid "Used (Cancelled)"
-msgstr "Oblitéré"
+msgstr "OblitÃ©rÃ©"
 
 #: StampCatalogue.py:574
 msgid "On Cover"
@@ -255,11 +252,11 @@ msgstr "Etat:"
 
 #: StampCatalogue.py:589
 msgid "Quantity:"
-msgstr "Quantité:"
+msgstr "QuantitÃ©:"
 
 #: StampCatalogue.py:590
 msgid "Purchase Price:"
-msgstr "Prix d\'acquisition:"
+msgstr "Prix d'acquisition:"
 
 #: StampCatalogue.py:591
 msgid "Notes:"
@@ -271,15 +268,15 @@ msgstr "Sauvegarder dans Collection"
 
 #: StampCatalogue.py:618
 msgid "Settings Saved"
-msgstr "Configuration Sauvegardée"
+msgstr "Configuration SauvegardÃ©e"
 
 #: StampCatalogue.py:619
 msgid ""
 "Configuration saved to StampCatalogue.cfg.\n"
 "Please restart the application to apply changes."
 msgstr ""
-"Configuration sauvegardé dans StampCatalogue.cfg.\n"
-"Veuillez redémarrer l\'application pour appliquer les changements."
+"Configuration sauvegardÃ© dans StampCatalogue.cfg.\n"
+"Veuillez redÃ©marrer l'application pour appliquer les changements."
 
 #: StampCatalogue.py:624
 msgid ""
@@ -307,7 +304,7 @@ msgstr ""
 
 #: StampCatalogue.py:655
 msgid "Could not open manual:"
-msgstr "Impossible d\'ouvrir le manuel:"
+msgstr "Impossible d'ouvrir le manuel:"
 
 #: StampCatalogue.py:655 StampCatalogue.py:690 StampCatalogue.py:700
 msgid "Error"
@@ -315,15 +312,15 @@ msgstr "Erreur"
 
 #: StampCatalogue.py:659
 msgid "Manual Not Found"
-msgstr "Manuel non trouvé"
+msgstr "Manuel non trouvÃ©"
 
 #: StampCatalogue.py:660
 msgid "User manual file not found:"
-msgstr "Manuel utilisateur non trouvé:"
+msgstr "Manuel utilisateur non trouvÃ©:"
 
 #: StampCatalogue.py:683
 msgid "No country Databases found in 'Databases/'."
-msgstr "Pas de Base pays trouvée dans 'Databases/'."
+msgstr "Pas de Base pays trouvÃ©e dans 'Databases/'."
 
 #: StampCatalogue.py:683
 msgid "Warning"
@@ -335,7 +332,7 @@ msgstr "Le nom de la collection ne peut pas etre vide."
 
 #: StampCatalogue.py:700
 msgid "A collection with this name already exists."
-msgstr "Une Collection avec ce nom existe déjà."
+msgstr "Une Collection avec ce nom existe dÃ©jÃ ."
 
 #: StampCatalogue.py:710
 msgid "Are you sure you want to delete this collection and all its tracked stamps?"
@@ -351,7 +348,7 @@ msgstr "Information"
 
 #: StampCatalogue.py:1002
 msgid "No missing stamps found for this collection."
-msgstr "Pas de timbres manquant trouvé pour cette collection."
+msgstr "Pas de timbres manquant trouvÃ© pour cette collection."
 
 #: StampCatalogue.py:1009
 msgid "Save Mancolist"
@@ -366,14 +363,33 @@ msgid "Notes"
 msgstr "Notes"
 
 #: StampCatalogue.py:1047
-msgid ""
-"Mancolist exported successfully:\n"
-msgstr ""
-"Mancoliste exportée avec succès:\n"
+msgid "Mancolist exported successfully:\n"
+msgstr "Mancoliste exportÃ©e avec succÃ¨s:\n"
 
 #: StampCatalogue.py:1047
 msgid "Success"
-msgstr "Succès"
+msgstr "SuccÃ¨s"
 
 msgid "The database type will be used the next time the application starts."
-msgstr "Le type de base de données sera utilisé au prochain démarrage de l'application."
+msgstr "Le type de base de donnÃ©es sera utilisÃ© au prochain dÃ©marrage de l'application."
+
+msgid "StampCatalogue"
+msgstr "StampCatalogue"
+
+msgid "FranÃ§ais"
+msgstr "FranÃ§ais"
+
+msgid "English"
+msgstr "English"
+
+msgid "Excel Files"
+msgstr "Fichiers Excel"
+
+msgid "Mancolist exported successfully:"
+msgstr "Mancoliste exportÃ©e avec succÃ¨s :"
+
+msgid "The file could not be written: it is probably open in Excel. Close it and try again, or choose another name."
+msgstr "Le fichier n'a pas pu Ãªtre Ã©crit : il est probablement ouvert dans Excel. Fermez-le puis rÃ©essayez, ou choisissez un autre nom."
+
+msgid "The file could not be written:"
+msgstr "Le fichier n'a pas pu Ãªtre Ã©crit :"

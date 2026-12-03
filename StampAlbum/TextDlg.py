@@ -16,14 +16,10 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtGui import QIcon, QTextBlockFormat, QTextCursor
 
-import gettext
-from AppLanguage import get_language
+from AppLanguage import translator
 from SAAppPaths import get_images_dir
 
-gettext.find("TextDlg")
-translate = gettext.translation('TextDlg', localedir='locale', languages=[get_language()], fallback=True)
-translate.install()
-_ = translate.gettext
+_ = translator('TextDlg')   # follows live language changes
 
 
 class TextDlg(QDialog):

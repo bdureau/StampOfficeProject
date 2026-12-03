@@ -1,30 +1,18 @@
-import configparser
-from SDAppPaths import get_config_path
+from SDAppPaths import get_config_value
 
 _cached_lang = None
 
 
 def get_language(force_reload=False):
-    """
-    Lit la langue dans StampDatabase.cfg (supporte les sections [General] et [CONF]).
-    """
+    """Language of StampDatabase.cfg ([General] language; earlier formats are converted)."""
     global _cached_lang
     if _cached_lang is not None and not force_reload:
         return _cached_lang
 
-    config_path = get_config_path()
-    lang = "fr"
-
-    if config_path.exists():
-        config = configparser.ConfigParser()
-        try:
-            config.read(config_path, encoding='utf-8')
-            if 'General' in config and 'language' in config['General']:
-                lang = config['General']['language']
-            elif 'CONF' in config and 'language' in config['CONF']:
-                lang = config['CONF']['language']
-        except Exception:
-            pass
+    try:
+        lang = get_config_value("language", "fr") or "fr"
+    except Exception:   # noqa: BLE001 - unreadable file: default language
+        lang = "fr"
 
     _cached_lang = lang
     return _cached_lang

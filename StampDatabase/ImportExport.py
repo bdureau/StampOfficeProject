@@ -5,17 +5,19 @@ Handles CSV and XLSX import/export logic for stamp catalogues.
 """
 
 import csv
+import io
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QLabel, QRadioButton, QDialogButtonBox,
     QFileDialog, QMessageBox
 )
 
 import gettext
+from SDAppPaths import get_locale_dir
 from SDAppLanguage import get_language
 
 gettext.find("ImportExport")
 translate = gettext.translation(
-    'ImportExport', localedir='locale', languages=[get_language()], fallback=True
+    'ImportExport', localedir=str(get_locale_dir()), languages=[get_language()], fallback=True
 )
 translate.install()
 _ = translate.gettext
@@ -56,20 +58,134 @@ class CsvDelimiterDialog(QDialog):
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
+    def set_delimiter(self, delimiter: str):
+        (self.radio_semicolon if delimiter == ";" else self.radio_comma).setChecked(True)
+
     def get_delimiter(self) -> str:
         return "," if self.radio_comma.isChecked() else ";"
 
 
+# --------------------------------------------------------------------------
+# Reading files
+# --------------------------------------------------------------------------
+# UTF-8 (with or without BOM) first, then the Windows code page used by Excel
+# on a French/Western Windows when it saves "CSV (separator: semicolon)".
+CSV_ENCODINGS = ("utf-8-sig", "cp1252")
+
+
+def read_text_file(file_path: str):
+    """Return (text, encoding) of a CSV file, whatever Excel or another tool used."""
+    raw = open(file_path, "rb").read()
+    for encoding in CSV_ENCODINGS:
+        try:
+            return raw.decode(encoding), encoding
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("latin-1"), "latin-1"     # never fails
+
+
+def detect_delimiter(text: str) -> str:
+    """';' (Excel in French) or ',' according to the header line."""
+    first_line = text.splitlines()[0] if text else ""
+    return ";" if first_line.count(";") > first_line.count(",") else ","
+
+
+def _clean(value):
+    return str(value).strip() if value is not None else ""
+
+
+# --------------------------------------------------------------------------
+# Import: new records are added, existing records are updated (no duplicates)
+# --------------------------------------------------------------------------
+FIELD_DEFAULTS = {
+    "nbr": "0", "year": "", "type": "Poste", "valuecolor": "", "stampDescription1": "",
+    "stampDescription": "", "width": "0", "height": "0", "sequence": "1000",
+    "ascii_seq": "1000", "sub_nbr": "",
+}
+
+
+def import_records(parent_window, rows, source_label: str):
+    """
+    Add or update catalogue records from rows (dicts keyed by the HEADERS names).
+
+    A row is an existing record when its 'key' exists in the database or, for
+    files without keys, when a record has the same number, type and sub-number.
+    The user chooses to update or to skip existing records; the whole import is
+    a single undoable step (Ctrl+Z) and marks the database as modified.
+    """
+    adapter = parent_window.db_adapter
+    existing = {str(r[0]): r for r in adapter.get_stamps()}
+    by_identity = {(_clean(r[1]), _clean(r[3]), _clean(r[11])): r for r in existing.values()}
+
+    inserts, updates, unchanged = [], [], 0
+    next_key = adapter.get_max_key() + 1
+    used_keys = set(existing)
+    for row in rows:
+        row = {k.strip(): v for k, v in row.items() if k}
+        if not any(_clean(v) for v in row.values()):
+            continue
+        raw_key = _clean(row.get("key"))
+        old = existing.get(raw_key) if raw_key else None
+        if old is None and not raw_key and _clean(row.get("nbr")):
+            old = by_identity.get((_clean(row.get("nbr")), _clean(row.get("type", FIELD_DEFAULTS["type"])),
+                                   _clean(row.get("sub_nbr"))))
+        if old is not None:
+            # Existing record: columns absent from the file keep their current value
+            new = [str(old[0])]
+            for index, name in enumerate(HEADERS[1:], start=1):
+                new.append(_clean(row[name]) if name in row else _clean(old[index]))
+            new = tuple(new)
+            if tuple(_clean(v) for v in old) == new:
+                unchanged += 1
+            else:
+                updates.append((tuple(_clean(v) for v in old), new))
+            continue
+        key = raw_key if raw_key and raw_key not in used_keys else None
+        if key is None:
+            while str(next_key) in used_keys:
+                next_key += 1
+            key = str(next_key)
+        used_keys.add(key)
+        inserts.append(tuple([key] + [_clean(row[n]) if n in row and row[n] is not None
+                                      else FIELD_DEFAULTS[n] for n in HEADERS[1:]]))
+
+    if updates:
+        box = QMessageBox(parent_window)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle(_("Import"))
+        box.setText(_("{new} new record(s) and {existing} record(s) already in the database "
+                      "with different values.").format(new=len(inserts), existing=len(updates)))
+        box.setInformativeText(_("Do you want to update the existing records with the values of the file?"))
+        btn_update = box.addButton(_("Update"), QMessageBox.ButtonRole.AcceptRole)
+        btn_skip = box.addButton(_("Add new records only"), QMessageBox.ButtonRole.ActionRole)
+        btn_cancel = box.addButton(_("Cancel"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(btn_update)
+        box.setEscapeButton(btn_cancel)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is btn_cancel or clicked is None:
+            return
+        if clicked is btn_skip:
+            unchanged += len(updates)
+            updates = []
+
+    if not inserts and not updates:
+        QMessageBox.information(parent_window, _("Import"),
+                                _("Nothing to import: all the records are already in the database."))
+        return
+
+    from UndoCommands import ImportStampsCommand
+    parent_window.undo_stack.push(ImportStampsCommand(parent_window, inserts, updates, _("Import")))
+    QMessageBox.information(
+        parent_window, _("Import Success"),
+        _("{source}: {added} record(s) added, {updated} updated, {skipped} unchanged.").format(
+            source=source_label, added=len(inserts), updated=len(updates), skipped=unchanged))
+
+
 def import_csv(parent_window):
-    """Import CSV file and ADD/INSERT all records into the active database."""
+    """Import a CSV file (UTF-8 or Excel/Windows encoding, ';' or ',' separator)."""
     if not parent_window.db_adapter:
         return
-
-    dialog = CsvDelimiterDialog(parent_window, title="Import CSV Delimiter")
-    if dialog.exec() != QDialog.DialogCode.Accepted:
-        return
-
-    delimiter = dialog.get_delimiter()
 
     file_path, _filter = QFileDialog.getOpenFileName(
         parent_window, _("Import CSV File"), "", "CSV Files (*.csv);;All Files (*)"
@@ -78,42 +194,22 @@ def import_csv(parent_window):
         return
 
     try:
-        added_count = 0
-        with open(file_path, "r", encoding="utf-8-sig") as f:
-            reader = csv.DictReader(f, delimiter=delimiter)
-            for row in reader:
-                raw_key = row.get("key")
-                if not raw_key or parent_window.db_adapter.key_exists(raw_key):
-                    new_key = str(parent_window.db_adapter.get_max_key() + 1)
-                else:
-                    new_key = str(raw_key)
+        text, _encoding = read_text_file(file_path)
+    except OSError as e:
+        QMessageBox.critical(parent_window, _("Import Error"), f"{_('Error importing CSV:')}\n{e}")
+        return
 
-                stamp_data = (
-                    new_key,
-                    row.get("nbr", "0"),
-                    row.get("year", ""),
-                    row.get("type", "Poste"),
-                    row.get("valuecolor", ""),
-                    row.get("stampDescription1", ""),
-                    row.get("stampDescription", ""),
-                    row.get("width", "0"),
-                    row.get("height", "0"),
-                    row.get("sequence", "1000"),
-                    row.get("ascii_seq", "1000"),
-                    row.get("sub_nbr", "")
-                )
+    # Separator: detected from the file, confirmed by the user
+    dialog = CsvDelimiterDialog(parent_window, title="Import CSV Delimiter")
+    dialog.set_delimiter(detect_delimiter(text))
+    if dialog.exec() != QDialog.DialogCode.Accepted:
+        return
+    delimiter = dialog.get_delimiter()
 
-                parent_window.db_adapter.insert_stamp(stamp_data)
-                added_count += 1
-
-        parent_window.is_dirty = True
-        parent_window._refresh_table()
-        QMessageBox.information(
-            parent_window,
-            _("Import Success"),
-            _(f"Successfully added {added_count} stamp record(s) from CSV to the database.")
-        )
-    except Exception as e:
+    try:
+        rows = list(csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter))
+        import_records(parent_window, rows, "CSV")
+    except Exception as e:  # noqa: BLE001 - malformed file
         QMessageBox.critical(parent_window, _("Import Error"), f"{_('Error importing CSV:')}\n{str(e)}")
 
 
@@ -138,7 +234,8 @@ def export_csv(parent_window):
     stamps = parent_window.db_adapter.get_stamps()
 
     try:
-        with open(file_path, "w", newline="", encoding="utf-8") as f:
+        # UTF-8 with BOM: Excel opens it with the accents displayed correctly
+        with open(file_path, "w", newline="", encoding="utf-8-sig") as f:
             writer = csv.writer(f, delimiter=delimiter)
             writer.writerow(HEADERS)
             for row in stamps:
@@ -150,7 +247,7 @@ def export_csv(parent_window):
 
 
 def import_xlsx(parent_window):
-    """Import XLSX file and ADD/INSERT all records into the active database."""
+    """Import an Excel file: new records are added, existing ones updated."""
     if not parent_window.db_adapter:
         return
 
@@ -180,51 +277,13 @@ def import_xlsx(parent_window):
             return
 
         headers = [str(cell).strip() if cell is not None else "" for cell in rows[0]]
-        header_map = {name: idx for idx, name in enumerate(headers)}
-
-        added_count = 0
+        records = []
         for row in rows[1:]:
-            if not any(row):
+            if not any(cell is not None and str(cell).strip() for cell in row):
                 continue
-
-            def get_val(col_name, default=""):
-                if col_name in header_map:
-                    val = row[header_map[col_name]]
-                    return str(val).strip() if val is not None else default
-                return default
-
-            raw_key = get_val("key", "")
-            if not raw_key or parent_window.db_adapter.key_exists(raw_key):
-                new_key = str(parent_window.db_adapter.get_max_key() + 1)
-            else:
-                new_key = str(raw_key)
-
-            stamp_data = (
-                new_key,
-                get_val("nbr", "0"),
-                get_val("year", ""),
-                get_val("type", "Poste"),
-                get_val("valuecolor", ""),
-                get_val("stampDescription1", ""),
-                get_val("stampDescription", ""),
-                get_val("width", "0"),
-                get_val("height", "0"),
-                get_val("sequence", "1000"),
-                get_val("ascii_seq", "1000"),
-                get_val("sub_nbr", "")
-            )
-
-            parent_window.db_adapter.insert_stamp(stamp_data)
-            added_count += 1
-
-        parent_window.is_dirty = True
-        parent_window._refresh_table()
-        QMessageBox.information(
-            parent_window,
-            _("Import Success"),
-            _(f"Successfully added {added_count} stamp record(s) from Excel to the database.")
-        )
-    except Exception as e:
+            records.append({name: row[idx] for idx, name in enumerate(headers) if name and idx < len(row)})
+        import_records(parent_window, records, "Excel")
+    except Exception as e:  # noqa: BLE001 - malformed file
         QMessageBox.critical(parent_window, _("Import Error"), f"{_('Error importing Excel file:')}\n{str(e)}")
 
 

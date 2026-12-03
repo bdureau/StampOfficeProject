@@ -1,13 +1,9 @@
-import gettext
 from PyQt6.QtWidgets import QDialog, QVBoxLayout, QComboBox, QDialogButtonBox, QLabel
 from PageBorder import PageBorder
-from AppLanguage import get_language
+from AppLanguage import translator
 
 
-gettext.find("BorderDlg")
-translate = gettext.translation('BorderDlg', localedir='locale', languages=[get_language()], fallback=True)
-translate.install()
-_ = translate.gettext
+_ = translator('BorderDlg')   # follows live language changes
 
 
 class BorderDlg(QDialog):

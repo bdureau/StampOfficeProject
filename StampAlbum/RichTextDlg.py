@@ -14,16 +14,11 @@ from PyQt6.QtWidgets import (
     QColorDialog, QDialog, QDialogButtonBox, QFontComboBox,
     QHBoxLayout, QSpinBox, QTextEdit, QToolButton, QVBoxLayout
 )
-from SpellHighlighter import SpellHighlighter
-from AppLanguage import get_language
+from AppLanguage import translator
 
 from SAAppPaths import get_images_dir, get_config_value
-import gettext
 # Set up gettext localization
-gettext.find("RichTextDlg")
-translate = gettext.translation('RichTextDlg', localedir='locale', languages=[get_language()], fallback=True)
-translate.install()
-_ = translate.gettext
+_ = translator('RichTextDlg')   # follows live language changes
 
 
 class RichTextDlg(QDialog):
@@ -60,7 +55,7 @@ class RichTextDlg(QDialog):
             self.editor.blockSignals(False)
         else:
             # Apply default font family to the cursor of the new editor
-            default_font_name = get_config_value('default font', 'Arial')
+            default_font_name = get_config_value('default_font', 'Arial')
             self.editor.setFontFamily(default_font_name)
 
     def _get_app_dir(self) -> Path:
@@ -115,7 +110,7 @@ class RichTextDlg(QDialog):
         self.font_combo.setToolTip(_("Font Family"))
 
         # Load default font from configuration
-        default_font_name = get_config_value('default font', 'Arial')
+        default_font_name = get_config_value('default_font', 'Arial')
         self.font_combo.setCurrentFont(QFont(default_font_name))
 
         self.font_combo.currentFontChanged.connect(self._set_font_family)

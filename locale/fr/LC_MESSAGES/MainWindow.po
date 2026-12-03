@@ -11,7 +11,7 @@ msgstr ""
 "Language-Team: \n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=cp1252\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: pygettext.py 1.5\n"
 "X-Generator: Poedit 3.2\n"
@@ -22,7 +22,7 @@ msgstr "Album sans titre"
 
 #: MainWindow.py:166
 msgid "Unsaved Changes"
-msgstr "Changements non sauvegard�s"
+msgstr "Changements non sauvegardés"
 
 #: MainWindow.py:167
 msgid "this album"
@@ -33,7 +33,7 @@ msgid ""
 "The album '{album}' has been modified.\n"
 "Do you want to save your changes before proceeding?"
 msgstr ""
-"Cet album \'{album}\' a �t� modifi�.\n"
+"Cet album '{album}' a été modifié.\n"
 "Voulez vous sauvegarder vos changements avant de continuer?"
 
 #: MainWindow.py:181 MainWindow.py:445
@@ -82,7 +82,7 @@ msgstr "&Aide"
 
 #: MainWindow.py:249 MainWindow.py:684
 msgid "No album loaded"
-msgstr "Aucun album charg�"
+msgstr "Aucun album chargé"
 
 #: MainWindow.py:267
 msgid "Landscape"
@@ -110,11 +110,11 @@ msgstr "&Imprimer toutes les pages..."
 
 #: MainWindow.py:215
 msgid "&Print preview all pages..."
-msgstr "Apper�u impression toutes les pages..."
+msgstr "Apperçu impression toutes les pages..."
 
 #: MainWindow.py:182
 msgid "&Print preview current page..."
-msgstr "Apper�u impression page courante..."
+msgstr "Apperçu impression page courante..."
 
 #: MainWindow.py:222
 msgid "&Print current to PDF..."
@@ -198,27 +198,27 @@ msgstr "Encadrement page"
 
 #: MainWindow.py:278
 msgid "New page nbr"
-msgstr "Num�ro de page"
+msgstr "Numéro de page"
 
 #: MainWindow.py:283
 msgid "New page nbr all pages"
-msgstr "Num�ro sur toutes les pages"
+msgstr "Numéro sur toutes les pages"
 
 #: MainWindow.py:288
 msgid "Add year to page"
-msgstr "Ajouter l\'ann�e"
+msgstr "Ajouter l'année"
 
 #: MainWindow.py:290
 msgid "Add year to all pages"
-msgstr "Ajouter l\'ann�e sur toutes les pages"
+msgstr "Ajouter l'année sur toutes les pages"
 
 #: MainWindow.py:293
 msgid "Align Left"
-msgstr "Aligner � Gauche"
+msgstr "Aligner à Gauche"
 
 #: MainWindow.py:298
 msgid "Align Right"
-msgstr "Aligner � Droite"
+msgstr "Aligner à Droite"
 
 #: MainWindow.py:303
 msgid "Align Top"
@@ -262,7 +262,7 @@ msgstr "A&nnuler"
 
 #: MainWindow.py:376
 msgid "&Redo"
-msgstr "&R�tablir"
+msgstr "&Rétablir"
 
 #: MainWindow.py:443
 msgid "Auto-arrange Stamps"
@@ -296,14 +296,13 @@ msgstr "Config page courante..."
 msgid "New Rich Text Stamp ..."
 msgstr "Nouveau timbre enrichi..."
 
-
 #: MainWindow.py:525
 msgid "New Catalog Rich Text Stamp..."
-msgstr "Cr�er un timbre enrichi � partir du catalogue...."
+msgstr "Créer un timbre enrichi à partir du catalogue...."
 
 #: MainWindow.py:472
 msgid "Are you sure you want to exit the application?"
-msgstr "Etes vous certains de vouloir quitter l\'application?"
+msgstr "Etes vous certains de vouloir quitter l'application?"
 
 #: MainWindow.py:578
 msgid "&Yes"
@@ -343,7 +342,7 @@ msgstr "Supprimer page courante"
 
 #: MainWindow.py:586
 msgid "Are you sure you want to delete the entire album?"
-msgstr "Etes vous certain de vouloir effacer l\'album?"
+msgstr "Etes vous certain de vouloir effacer l'album?"
 
 #: MainWindow.py:586
 msgid "Delete album"
@@ -351,7 +350,7 @@ msgstr "Effacer album"
 
 #: MainWindow.py:452
 msgid "Are you sure you want to delete all the pages?"
-msgstr "Etes vous certain d\'effacer toutes les pages?"
+msgstr "Etes vous certain d'effacer toutes les pages?"
 
 #: MainWindow.py:618 MainWindow.py:677
 msgid "Delete all pages"
@@ -371,7 +370,7 @@ msgstr "Erreur ouverture fichier"
 
 #: MainWindow.py:1089
 msgid "Failed to open or parse album file:"
-msgstr "L\'ouverture du fichier ou le parcourt de celui-ci a �chou�"
+msgstr "L'ouverture du fichier ou le parcourt de celui-ci a échoué"
 
 #: MainWindow.py:888
 msgid "Save Album"
@@ -379,7 +378,7 @@ msgstr "Sauvegarder album"
 
 #: MainWindow.py:1281
 msgid "Save album as PDF"
-msgstr "Sauvegarder l\'album en PDF"
+msgstr "Sauvegarder l'album en PDF"
 
 #: MainWindow.py:1070
 msgid "Save current page"
@@ -391,11 +390,11 @@ msgstr "Aide"
 
 #: MainWindow.py:1402
 msgid "Help file not found:"
-msgstr "Fichier d\'aide non trouv�:"
+msgstr "Fichier d'aide non trouvé:"
 
 #: MainWindow.py:1036
 msgid "Are you sure you want to delete those objects?"
-msgstr "Etes vous certains de vouloir effacer tous les objets selectionn�s?"
+msgstr "Etes vous certains de vouloir effacer tous les objets selectionnés?"
 
 #: MainWindow.py:1273
 msgid "Delete Object"
@@ -418,8 +417,8 @@ msgid ""
 "Do you want to replace the actual album ?\n"
 "(Choose 'No' to append it)"
 msgstr ""
-"Voulez vous remplacer l\'album courant ?\n"
-"(Choisir \'Non\' pour l\'ajouter)"
+"Voulez vous remplacer l'album courant ?\n"
+"(Choisir 'Non' pour l'ajouter)"
 
 #: MainWindow.py:890
 msgid "About Stamp Album"
@@ -435,8 +434,98 @@ msgstr ""
 
 #: MainWindow.py:1869
 msgid "Import Error"
-msgstr "Erreur d\'importation"
+msgstr "Erreur d'importation"
 
 #: MainWindow.py:2305
 msgid "An error occurred:"
 msgstr "Une erreur est apparue:"
+
+msgid "Recent albums"
+msgstr "Albums récents"
+
+msgid "Save &As..."
+msgstr "Enregistrer &sous..."
+
+msgid "Import Excel album (.xls)..."
+msgstr "Importer un album Excel (.xls)..."
+
+msgid "Clear list"
+msgstr "Effacer la liste"
+
+msgid "AlbumEasy Files (*.txt);;All Files (*)"
+msgstr "Fichiers AlbumEasy (*.txt);;Tous les fichiers (*)"
+
+msgid "Import Excel album"
+msgstr "Importer un album Excel"
+
+msgid "Excel albums (*.xls);;All Files (*)"
+msgstr "Albums Excel (*.xls);;Tous les fichiers (*)"
+
+msgid "Use File > Save to store the converted album as a .sta file."
+msgstr "Utilisez Fichier > Enregistrer pour sauvegarder l'album converti au format .sta."
+
+msgid "Recovery copy saved"
+msgstr "Copie de secours enregistrée"
+
+msgid "Album recovery"
+msgstr "Récupération de l'album"
+
+msgid "(empty)"
+msgstr "(vide)"
+
+msgid "Images not found:"
+msgstr "Images introuvables :"
+
+msgid "Ignored commands:"
+msgstr "Commandes ignorées :"
+
+msgid "Save Error"
+msgstr "Erreur d'enregistrement"
+
+msgid "&Restore"
+msgstr "&Restaurer"
+
+msgid "&Delete"
+msgstr "&Supprimer"
+
+msgid "This album no longer exists:"
+msgstr "Cet album n'existe plus :"
+
+msgid "{pages} page(s) and {stamps} stamp(s) imported."
+msgstr "{pages} page(s) et {stamps} timbre(s) importé(s)."
+
+msgid ""
+"The 'olefile' module is required:\n"
+"pip install olefile"
+msgstr ""
+"Le module 'olefile' est nécessaire :\n"
+"pip install olefile"
+
+msgid "Automatic save failed:"
+msgstr "Échec de la sauvegarde automatique :"
+
+msgid ""
+"Stamp Album did not close normally.\n"
+"A recovery copy of '{album}' dated {date} was found.\n"
+"\n"
+"Do you want to restore it?"
+msgstr ""
+"Stamp Album ne s'est pas fermé normalement.\n"
+"Une copie de secours de « {album} » datée du {date} a été trouvée.\n"
+"\n"
+"Voulez-vous la restaurer ?"
+
+msgid "{n} stamp(s) without image."
+msgstr "{n} timbre(s) sans image."
+
+msgid "The album could not be saved. The previous version of the file is unchanged."
+msgstr "L'album n'a pas pu être enregistré. La version précédente du fichier est intacte."
+
+msgid "Paste"
+msgstr "Coller"
+
+msgid "The album could not be read completely. It may be damaged:"
+msgstr "L'album n'a pas pu être lu entièrement. Il est peut-être endommagé :"
+
+msgid "The pages that could be read are displayed. Use 'Save As' to keep them under another name: the original file has not been modified."
+msgstr "Les pages lisibles sont affichées. Utilisez « Enregistrer sous » pour les conserver sous un autre nom : le fichier d'origine n'a pas été modifié."

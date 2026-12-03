@@ -13,6 +13,9 @@ import sqlite3
 from pathlib import Path
 
 from SAAppPaths import get_app_dir, get_db_dir, get_db_type
+from AppLanguage import translator
+
+_ = translator('Databases')   # follows live language changes
 
 # pyodbc is only required for Microsoft Access: we do not enforce it in sqlite mode
 try:

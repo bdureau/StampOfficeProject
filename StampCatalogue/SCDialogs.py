@@ -38,8 +38,9 @@ class ConfigurationDialog(QDialog):
         form.addRow(_("Language:"), self.combo_lang)
 
         self.combo_db = QComboBox()
-        self.combo_db.addItems(["SQLite", "Access"])
-        idx_db = self.combo_db.findText(current_db_type)
+        self.combo_db.addItem("SQLite", "sqlite")
+        self.combo_db.addItem("Microsoft Access", "access")
+        idx_db = self.combo_db.findData(str(current_db_type).lower())
         if idx_db != -1:
             self.combo_db.setCurrentIndex(idx_db)
         form.addRow(_("Database Type:"), self.combo_db)
@@ -59,7 +60,7 @@ class ConfigurationDialog(QDialog):
 
     def get_settings(self):
         """Return the selected language code and database engine."""
-        return self.combo_lang.currentData(), self.combo_db.currentText()
+        return self.combo_lang.currentData(), self.combo_db.currentData()
 
 
 class CreateCollectionDialog(QDialog):

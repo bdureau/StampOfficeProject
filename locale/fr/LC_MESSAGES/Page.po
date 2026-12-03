@@ -10,7 +10,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=cp1252\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: pygettext.py 1.5\n"
 
@@ -32,4 +32,10 @@ msgstr "Ajouter une image"
 
 #: Page.py:960 Page.py:964
 msgid "Change bordure"
-msgstr "Changer l\'encadrement"
+msgstr "Changer l'encadrement"
+
+msgid "Edit Text"
+msgstr "Modifier le texte"
+
+msgid "Edit Rich Text"
+msgstr "Modifier le texte enrichi"

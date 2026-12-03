@@ -8,10 +8,10 @@ Headless (window-less) album support used by the batch converter:
                      album_metadata), so AlbumEasyImporter and XlsAlbumImporter can
                      run without the editor's main window.
   * save_album()   - writes the pages to a .sta file (gzip-compressed XML) in the
-                     same format as MainWindow.saveAlbumToFile, so converted albums
+                     same format as MainWindow._buildAlbumXml, so converted albums
                      open normally in Stamp Album.
 
-Keep save_album() in sync with MainWindow.saveAlbumToFile if the file format changes.
+Keep build_album_xml() in sync with MainWindow._buildAlbumXml if the file format changes.
 
 Author: Boris du Reau
 """
@@ -99,7 +99,7 @@ def _num(value) -> str:
 
 
 def build_album_xml(pages, metadata: dict) -> ET.Element:
-    """Build the XML tree of an album (same structure as MainWindow.saveAlbumToFile)."""
+    """Build the XML tree of an album (same structure as MainWindow._buildAlbumXml)."""
     root = ET.Element("album", version=FILE_FORMAT_VERSION)
 
     stamp_count = sum(1 for p in pages for it in p.items()
@@ -121,10 +121,12 @@ def build_album_xml(pages, metadata: dict) -> ET.Element:
         page = ET.SubElement(root, "page", name=str(x), type=str(scene.pageType),
                              paper_format=str(paper_fmt))
 
-        for item in scene.items():
+        # Bottom-to-top order: the optional 'z' attribute restores the stacking order
+        for z_index, item in enumerate(scene.items(QtCore.Qt.SortOrder.AscendingOrder)):
             item_type = item.type().real
             if item.parentItem() is not None:
                 continue
+            n_before = len(page)
 
             if item_type == 8:                                   # text item
                 kind = item.data(0) or "textLabel"
@@ -139,6 +141,10 @@ def build_album_xml(pages, metadata: dict) -> ET.Element:
                     ET.SubElement(font, "italic").text = str(item.font().italic())
                     ET.SubElement(font, "strikeOut").text = str(item.font().strikeOut())
                     ET.SubElement(font, "pointSize").text = str(item.font().pointSize())
+                    # Optional additions (ignored by older versions)
+                    ET.SubElement(font, "family").text = item.font().family()
+                    alignment = item.document().firstBlock().blockFormat().alignment()
+                    ET.SubElement(node, "align").text = str(int(alignment.value))
                 pos = ET.SubElement(node, "labelPos")
                 ET.SubElement(pos, "x").text = str(item.x())
                 ET.SubElement(pos, "y").text = str(item.y())
@@ -198,6 +204,11 @@ def build_album_xml(pages, metadata: dict) -> ET.Element:
                         box = ET.SubElement(r_stamp, "stampBox")
                         ET.SubElement(box, "width_mm").text = str(child.data(1))
                         ET.SubElement(box, "height_mm").text = str(child.data(2))
+
+            if len(page) > n_before:
+                page[-1].set("z", str(z_index))
+                if item.zValue():
+                    page[-1].set("zvalue", str(item.zValue()))
     return root
 
 

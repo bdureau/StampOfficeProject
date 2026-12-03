@@ -11,30 +11,32 @@ Author: Boris du Reau
 Year: 2022-2026
 """
 import sys
-from PyQt6.QtCore import QLibraryInfo, QLocale, QTranslator
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QIcon
 from MainWindow import Window
-from SAAppPaths import get_images_dir
+from SAAppPaths import get_images_dir, get_locale_dir
+from AlbumFiles import get_autosave_dir
+import ErrorHandler
+from AppLanguage import get_language, install_qt_translator
 
 
 def main():
     """Application entry point."""
     app = QApplication(sys.argv)
+    # Unexpected errors: message + log + recovery copy instead of closing the program
+    ErrorHandler.install("Stamp Album", get_locale_dir(), get_language,
+                         log_dir=get_autosave_dir().parent)   # …/StampAlbum/error.log
     QApplication.setWindowIcon(QIcon(str(get_images_dir() / "stamp_book.png")))
-    # Load system Qt translation for native dialog buttons (OK, Cancel, Yes, No)
-    qt_translator = QTranslator()
-    translations_path = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
-
-    # Load qtbase translation matching system locale (e.g., qtbase_fr.qm)
-    if qt_translator.load(QLocale.system(), "qtbase", "_", translations_path):
-        app.installTranslator(qt_translator)
+    # Qt's own texts (OK, Cancel, Yes, No, file dialogs) in the interface language;
+    # switched again when the language is changed in the configuration
+    install_qt_translator(get_language())
 
     # Set standard Windows widget styling for a consistent desktop layout
     app.setStyle('Windows')
 
     # Initialize and display the main GUI window
     win = Window()
+    ErrorHandler.set_window(win)
     win.show()
 
     # Start the Qt event loop

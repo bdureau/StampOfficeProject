@@ -12,6 +12,7 @@ import configparser
 from pathlib import Path
 
 from SCAppLanguage import get_language
+import ConfigFile
 from SCAppPaths import read_config_into
 
 
@@ -20,7 +21,7 @@ class ConfigManager:
 
     def __init__(self, config_file: Path):
         self.config_file = config_file
-        self.config = configparser.ConfigParser()
+        self.config = configparser.RawConfigParser()
         self.load()
 
     def load(self):
@@ -36,7 +37,7 @@ class ConfigManager:
         """Set fallback default settings."""
         self.config['General'] = {
             'language': get_language(),
-            'db_type': 'SQLite'
+            'db_type': 'sqlite'
         }
 
     def get_language(self) -> str:
@@ -45,17 +46,16 @@ class ConfigManager:
 
     def get_db_type(self) -> str:
         """Return configured database backend type."""
-        return self.config.get('General', 'db_type', fallback='SQLite')
+        return ConfigFile.normalize_db_type(self.config.get('General', 'db_type', fallback='sqlite'))
 
     def set_settings(self, language: str, db_type: str):
         """Update and save application configuration."""
         if 'General' not in self.config:
             self.config['General'] = {}
         self.config['General']['language'] = language
-        self.config['General']['db_type'] = db_type
+        self.config['General']['db_type'] = ConfigFile.normalize_db_type(db_type)
         self.save()
 
     def save(self):
         """Write current settings to disk."""
-        with open(self.config_file, 'w', encoding='utf-8') as f:
-            self.config.write(f)
+        ConfigFile.write(self.config, self.config_file)

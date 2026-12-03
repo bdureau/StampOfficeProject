@@ -33,9 +33,9 @@ from PyQt6.QtCore import QLibraryInfo, QLocale, QSettings, Qt, QTimer, QTranslat
 from PyQt6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QIcon, QKeySequence
 from PyQt6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
-    QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLayout, QLineEdit, QListWidget, QListWidgetItem,
-    QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QStyle,
-    QTableWidget, QTableWidgetItem, QToolBar, QVBoxLayout, QWidget
+    QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow,
+    QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QStyle, QTableWidget,
+    QTableWidgetItem, QToolBar, QVBoxLayout, QWidget
 )
 
 APP_VERSION = "1.0"
@@ -1447,6 +1447,11 @@ class ConverterWindow(QMainWindow):
 
 def main():
     app = QApplication(sys.argv)
+    import ErrorHandler
+    from AppLanguage import get_language
+    from SAAppPaths import get_locale_dir
+    # message + log instead of closing the program
+    ErrorHandler.install("AlbumConverter", get_locale_dir(), get_language)
     app.setApplicationName("AlbumConverter")
     app.setStyle('Windows')
     app.setWindowIcon(_app_icon())

@@ -12,21 +12,15 @@ Author: Boris du Reau
 Date: 2026-10-31
 """
 import configparser
+
+import ConfigFile
 import sys
 from pathlib import Path
 
 CONFIG_FILE_NAME = "StampCatalogue.cfg"
-CONFIG_ENCODING = "utf-8"
 
 # Folders whose presence identifies the application root folder
 _RESOURCE_FOLDERS = ["Databases", "Images", "Photos", "docs", "Help", "locale"]
-
-
-def get_app_dir_old() -> Path:
-    """Application folder (folder of the .exe when the application is compiled)."""
-    if getattr(sys, 'frozen', False):
-        return Path(sys.executable).resolve().parent
-    return Path(__file__).resolve().parent
 
 
 def get_app_dir() -> Path:
@@ -52,7 +46,8 @@ def get_app_dir() -> Path:
 
 
 def get_config_path() -> Path:
-    return get_app_dir() / CONFIG_FILE_NAME
+    """StampCatalogue.cfg: application folder, or user settings folder if write-protected."""
+    return ConfigFile.config_path(get_app_dir(), CONFIG_FILE_NAME, "StampCatalogue")
 
 
 def get_db_dir() -> Path:
@@ -82,67 +77,32 @@ def get_locale_dir() -> Path:
     return Path("locale")
 
 
+# Earlier format ([CONF] section, "database type" key...) -> common format
+LEGACY_KEYS = {
+    ("CONF", "language"): "language",
+    ("CONF", "database type"): "db_type",
+    ("CONF", "db_type"): "db_type",
+}
+
+
 def read_config_into(parser: configparser.RawConfigParser, path: Path = None) -> configparser.RawConfigParser:
-    """
-    Load the configuration file into the given parser.
-
-    The file is written in UTF-8, but older versions wrote it with the default
-    Windows encoding (cp1252, where "©" is byte 0xA9). UTF-8 is tried first,
-    then cp1252, so both formats remain readable.
-    """
-    path = path or get_config_path()
-    if not path.exists():
-        return parser
-
-    for encoding in (CONFIG_ENCODING, "cp1252"):
-        try:
-            with open(path, "r", encoding=encoding) as f:
-                parser.read_file(f, source=str(path))
-            return parser
-        except UnicodeDecodeError:
-            parser.clear()
-    # Last resort: never prevent the application from starting because of one character
-    with open(path, "r", encoding=CONFIG_ENCODING, errors="replace") as f:
-        parser.read_file(f, source=str(path))
-    return parser
+    """Load StampCatalogue.cfg into parser, in the common format (see ConfigFile.py)."""
+    return ConfigFile.read_into(parser, path or get_config_path(), LEGACY_KEYS)
 
 
 def read_config() -> configparser.RawConfigParser:
-    """Read StampCatalogue.cfg (returns an empty parser if the file does not exist)."""
+    """Read StampCatalogue.cfg (returns an empty [General] section if the file does not exist)."""
     return read_config_into(configparser.RawConfigParser())
 
 
+def write_config(parser: configparser.RawConfigParser):
+    """Write StampCatalogue.cfg in the common format."""
+    ConfigFile.write(parser, get_config_path())
+
+
 def get_config_value(option: str, default: str = "") -> str:
-    """Return an option of the [CONF] section, or the default value."""
+    """Value of a setting of the [General] section, or the default value."""
     parser = read_config()
-    if parser.has_option('CONF', option):
-        return parser.get('CONF', option)
+    if parser.has_option(ConfigFile.SECTION, option):
+        return parser.get(ConfigFile.SECTION, option)
     return default
-
-
-def get_db_type() -> str:
-    """'sqlite' (default) or 'Access'."""
-    return get_config_value("database type", "sqlite")
-
-
-def get_db_extension(db_type: str = None) -> str:
-    """Extension of the database files for the configured engine."""
-    db_type = db_type or get_db_type()
-    return ".db" if db_type.lower() == "sqlite" else ".mdb"
-
-
-def list_countries(db_type: str = None) -> list:
-    """
-    Sorted list of the countries available in the Databases/ folder,
-    keeping only the files of the configured engine (.db or .mdb).
-    """
-    db_dir = get_db_dir()
-    if not db_dir.is_dir():
-        return []
-
-    ext = get_db_extension(db_type)
-    countries = [
-        f.stem for f in db_dir.iterdir()
-        if f.is_file() and f.suffix.lower() == ext and f.stem.lower() != "master"
-    ]
-    return sorted(countries, key=str.lower)

@@ -1,262 +1,15 @@
 """
 Graphics View Module
 --------------------
-Handles custom QGraphicsView display, scene scaling, object serialization,
-deserialization, and clipboard actions (Copy, Cut, Paste).
+Handles custom QGraphicsView display, scene scaling, rulers and guide lines.
+Copy/paste shortcuts are delegated to the main window (album file format).
 
 Author: Boris du Reau
 """
 
-import importlib
-from PyQt6.QtCore import QPointF, Qt, QPoint, QByteArray, QRectF
+from PyQt6.QtCore import Qt
 from PyQt6 import QtCore, QtWidgets, QtGui
-from PyQt6.QtWidgets import QGraphicsTextItem, QGraphicsRectItem, QGraphicsPixmapItem, QGraphicsItemGroup
-from PyQt6.QtGui import QFont, QTextCursor, QTextBlockFormat, QPen, QColor, QShortcut, QTransform
-
-custom_mimeType = "application/x-qgraphicsitems"
-
-# Offset applied to pasted items (in scene pixels) so they do not overlap the original
-PASTE_OFFSET = 20.0
-
-
-def item_to_ds(it, ds):
-    if not isinstance(it, QtWidgets.QGraphicsItem):
-        return
-
-    ds.writeQString(it.__class__.__module__)
-    ds.writeQString(it.__class__.__name__)
-
-    flags_val = int(it.flags().value) if hasattr(it.flags(), 'value') else int(it.flags())
-    ds.writeInt(flags_val)
-
-    ds << it.pos()
-    ds.writeQString(str(it.data(0)) if it.data(0) is not None else "")
-
-    if it.__class__.__name__ == "QGraphicsTextItem":
-        ds.writeQString(it.toPlainText())
-        ds.writeBool(it.font().bold())
-        ds.writeBool(it.font().italic())
-        ds.writeBool(it.font().strikeOut())
-        ds.writeBool(it.font().underline())
-        ds.writeInt(it.font().pointSize())
-
-    if it.__class__.__name__ == "QGraphicsItemGroup" and it.data(0) == "stampGroup":
-        for child in it.childItems():
-            if child.__class__.__name__ == "QGraphicsRectItem":
-                ds.writeQString(child.__class__.__name__)
-                ds << child.boundingRect()
-                ds << child.pos()
-                ds.writeInt(child.pen().width())
-                ds << child.pen().color()
-                ds.writeInt(int(child.data(1)) if child.data(1) else 0)
-                ds.writeInt(int(child.data(2)) if child.data(2) else 0)
-
-            if child.__class__.__name__ == "QGraphicsTextItem":
-                ds.writeQString(child.__class__.__name__)
-                ds.writeQString(child.toPlainText())
-                ds << child.pos()
-                font = child.font()
-                ds.writeBool(font.bold())
-                ds.writeBool(font.italic())
-                ds.writeBool(font.strikeOut())
-                ds.writeBool(font.underline())
-                ds.writeInt(font.pointSize())
-
-            if child.__class__.__name__ == "QGraphicsPixmapItem":
-                ds.writeQString(child.__class__.__name__)
-                ds.writeQVariant(child.pixmap())
-                ds << child.pos()
-
-    ds.writeFloat(it.opacity())
-    ds.writeFloat(it.rotation())
-    ds.writeFloat(it.scale())
-
-    if isinstance(it, QtWidgets.QAbstractGraphicsShapeItem):
-        ds << it.brush() << it.pen()
-    if isinstance(it, QtWidgets.QGraphicsPathItem):
-        ds << it.path()
-
-def ds_to_item(ds):
-    module_name = ds.readQString()
-    class_name = ds.readQString()
-    mod = importlib.import_module(module_name)
-    it = getattr(mod, class_name)()
-    flags = QtWidgets.QGraphicsItem.GraphicsItemFlag(ds.readInt())
-    pos = QtCore.QPointF()
-    ds >> pos
-    it.setData(0, ds.readQString())
-
-    if class_name == "QGraphicsTextItem":
-        it.setPlainText(ds.readQString())
-        font = QFont()
-        font.setBold(ds.readBool())
-        font.setItalic(ds.readBool())
-        font.setStrikeOut(ds.readBool())
-        font.setUnderline(ds.readBool())
-        font.setPointSize(ds.readInt())
-        it.setFont(font)
-
-    if class_name == "QGraphicsItemGroup" and it.data(0) == "stampGroup":
-        class1 = ds.readQString()
-        bounding_rect = QtCore.QRectF()
-        ds >> bounding_rect
-        pos1 = QtCore.QPointF()
-        ds >> pos1
-        pen = QPen()
-        pen.setWidth(ds.readInt())
-        penColor = QtGui.QColor()
-        ds >> penColor
-        pen.setColor(penColor)
-        boxW = ds.readInt()
-        boxWidth = boxW / (25.4 / 96.0)
-        boxH = ds.readInt()
-        boxHeight = boxH / (25.4 / 96.0)
-
-        class2 = ds.readQString()
-        pos2 = QtCore.QPointF()
-        desc = ds.readQString()
-        ds >> pos2
-        font2 = QFont()
-        font2.setBold(ds.readBool())
-        font2.setItalic(ds.readBool())
-        font2.setStrikeOut(ds.readBool())
-        font2.setUnderline(ds.readBool())
-        font2.setPointSize(ds.readInt())
-
-        class3 = ds.readQString()
-        pos3 = QtCore.QPointF()
-        nbr = ds.readQString()
-        ds >> pos3
-        font3 = QFont()
-        font3.setBold(ds.readBool())
-        font3.setItalic(ds.readBool())
-        font3.setStrikeOut(ds.readBool())
-        font3.setUnderline(ds.readBool())
-        font3.setPointSize(ds.readInt())
-
-        class4 = ds.readQString()
-        pos4 = QtCore.QPointF()
-        value = ds.readQString()
-        ds >> pos4
-        font4 = QFont()
-        font4.setBold(ds.readBool())
-        font4.setItalic(ds.readBool())
-        font4.setStrikeOut(ds.readBool())
-        font4.setUnderline(ds.readBool())
-        font4.setPointSize(ds.readInt())
-
-        class5 = ds.readQString()
-        pos5 = QtCore.QPointF()
-        pixmap = ds.readQVariant()
-        ds >> pos5
-
-        stampDesc = QGraphicsTextItem(desc)
-        stampDesc.setData(0, "stampDesc")
-        stampDesc.setPos(pos2.x(), pos2.y())
-        stampDesc.setFont(font2)
-        stampDesc.setFlags(QGraphicsTextItem.GraphicsItemFlag.ItemIsMovable |
-                           QGraphicsTextItem.GraphicsItemFlag.ItemIsSelectable)
-        stampDesc.setTextWidth(stampDesc.boundingRect().size().width())
-        cursor = stampDesc.textCursor()
-        cursor.select(QTextCursor.SelectionType.Document)
-        format = QTextBlockFormat()
-        format.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        cursor.mergeBlockFormat(format)
-        cursor.clearSelection()
-        stampDesc.setTextCursor(cursor)
-
-        stampBox = QGraphicsRectItem(0, 0, boxWidth, boxHeight)
-        stampBox.setPos(pos2.x() + (stampDesc.boundingRect().size().width() / 2) - (boxWidth / 2),
-                        pos2.y() + stampDesc.boundingRect().size().height() + 20)
-
-        stampBox.setPen(pen)
-        stampBox.setFlags(QGraphicsRectItem.GraphicsItemFlag.ItemIsMovable |
-                          QGraphicsRectItem.GraphicsItemFlag.ItemIsSelectable)
-        stampBox.setData(0, "stampBox")
-        stampBox.setData(1, boxW)
-        stampBox.setData(2, boxH)
-
-        if not isinstance(pixmap, QtGui.QPixmap):
-            pixmap = QtGui.QPixmap()
-        pixmapitem = QGraphicsPixmapItem(pixmap)
-        # Image vide (photo introuvable) : éviter la division par zéro
-        pix_w = pixmapitem.boundingRect().size().width()
-        pix_h = pixmapitem.boundingRect().size().height()
-        if pix_w > 0 and pix_h > 0:
-            image_scale = min((boxWidth - 4) / pix_w, (boxHeight - 4) / pix_h)
-        else:
-            image_scale = 1.0
-        pixmapitem.setScale(image_scale)
-
-        pixmapitem.setPos(pos2.x() + (stampDesc.boundingRect().size().width() / 2) - (image_scale * pixmapitem.boundingRect().size().width() / 2),
-                          pos2.y() + stampDesc.boundingRect().size().height() + 20 + (boxHeight / 2 - (image_scale * pixmapitem.boundingRect().size().height()) / 2))
-        pixmapitem.setData(0, "pixmapItem")
-
-        stampNbr = QGraphicsTextItem(nbr)
-        stampNbr.setData(0, "stampNbr")
-        stampNbr.setFont(font3)
-
-        stampNbr.setFlags(QGraphicsTextItem.GraphicsItemFlag.ItemIsMovable |
-                          QGraphicsTextItem.GraphicsItemFlag.ItemIsSelectable)
-
-        stampNbr.setTextWidth(stampNbr.boundingRect().size().width())
-        cursor = stampNbr.textCursor()
-        cursor.select(QTextCursor.SelectionType.Document)
-        format = QTextBlockFormat()
-        format.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        cursor.mergeBlockFormat(format)
-        cursor.clearSelection()
-        stampNbr.setTextCursor(cursor)
-
-        stampNbr.setPos(pos2.x() + stampDesc.boundingRect().size().width() / 2 - stampNbr.boundingRect().size().width() / 2,
-                        pos2.y() + stampDesc.boundingRect().size().height() + 20 + boxHeight)
-
-        stampValue = QGraphicsTextItem(value)
-        stampValue.setData(0, "stampValue")
-        stampValue.setFont(font4)
-        stampValue.setFlags(QGraphicsTextItem.GraphicsItemFlag.ItemIsMovable |
-                            QGraphicsTextItem.GraphicsItemFlag.ItemIsSelectable)
-
-        stampValue.setTextWidth(stampValue.boundingRect().size().width())
-        cursor = stampValue.textCursor()
-        cursor.select(QTextCursor.SelectionType.Document)
-        format = QTextBlockFormat()
-        format.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        cursor.mergeBlockFormat(format)
-        cursor.clearSelection()
-        stampValue.setTextCursor(cursor)
-
-        stampValue.setPos(
-             pos2.x() + (stampDesc.boundingRect().size().width() / 2) - (stampValue.boundingRect().size().width() / 2),
-             pos2.y() + stampDesc.boundingRect().size().height() + 20 + boxHeight +
-             stampNbr.boundingRect().size().height() + 0)
-
-        it.addToGroup(stampBox)
-        it.addToGroup(stampDesc)
-        it.addToGroup(stampNbr)
-        it.addToGroup(stampValue)
-        it.addToGroup(pixmapitem)
-        it.setFlags(QGraphicsItemGroup.GraphicsItemFlag.ItemIsMovable |
-                    QGraphicsItemGroup.GraphicsItemFlag.ItemIsSelectable)
-
-    it.setFlags(flags)
-    it.setPos(pos)
-    it.setOpacity(ds.readFloat())
-    it.setRotation(ds.readFloat())
-    it.setScale(ds.readFloat())
-
-    if isinstance(it, QtWidgets.QAbstractGraphicsShapeItem):
-        pen, brush = QtGui.QPen(), QtGui.QBrush()
-        ds >> brush
-        ds >> pen
-        it.setPen(pen)
-        it.setBrush(brush)
-    if isinstance(it, QtWidgets.QGraphicsPathItem):
-        path = QtGui.QPainterPath()
-        ds >> path
-        it.setPath(path)
-
-    return it
+from PyQt6.QtGui import QShortcut, QTransform
 
 
 class GraphicsView(QtWidgets.QGraphicsView):
@@ -338,49 +91,17 @@ class GraphicsView(QtWidgets.QGraphicsView):
 
     @QtCore.pyqtSlot()
     def copy_items(self):
-        mimedata = QtCore.QMimeData()
-        ba = QtCore.QByteArray()
-        ds = QtCore.QDataStream(ba, QtCore.QIODevice.OpenModeFlag.WriteOnly)
-        for it in self.scene().selectedItems():
-            item_to_ds(it, ds)
-
-        mimedata.setData(custom_mimeType, ba)
-        clipboard = QtGui.QGuiApplication.clipboard()
-        clipboard.setMimeData(mimedata)
+        """Ctrl+C: delegated to the main window (album file format)."""
+        handler = getattr(self, "copyHandler", None)
+        if handler is not None:
+            handler()
 
     @QtCore.pyqtSlot()
     def paste_items(self):
-        clipboard = QtGui.QGuiApplication.clipboard()
-        mimedata = clipboard.mimeData()
-        if mimedata.hasFormat(custom_mimeType):
-            ba = mimedata.data(custom_mimeType)
-            ds = QtCore.QDataStream(ba)
-            scene = self.scene()
-
-            pasted = []
-            while not ds.atEnd():
-                it = ds_to_item(ds)
-                it.moveBy(PASTE_OFFSET, PASTE_OFFSET)
-                pasted.append(it)
-            if not pasted:
-                return
-
-            # A single Ctrl+Z undoes the entire paste operation
-            has_undo = hasattr(scene, "undoStack") and hasattr(scene, "addItemWithUndo")
-            if has_undo:
-                scene.undoStack.beginMacro("Paste")
-            for it in pasted:
-                if has_undo:
-                    scene.addItemWithUndo(it, "Paste")
-                else:
-                    scene.addItem(it)
-            if has_undo:
-                scene.undoStack.endMacro()
-
-            # Select pasted items to allow immediate movement
-            scene.clearSelection()
-            for it in pasted:
-                it.setSelected(True)
+        """Ctrl+V: delegated to the main window (album file format)."""
+        handler = getattr(self, "pasteHandler", None)
+        if handler is not None:
+            handler()
 
     def mouseDoubleClickEvent_old(self, event: QtGui.QMouseEvent):
         """Intercept double clicks at the viewport level before Qt unselects text items."""
@@ -547,7 +268,6 @@ class RulerWidget(QtWidgets.QWidget):
         painter.setFont(QtGui.QFont("Sans", 7))
 
         viewport_rect = self.view.viewport().rect()
-        scale = self.view.transform().m11()
         px_per_mm = 96.0 / 25.4
 
         if self.orientation == Qt.Orientation.Horizontal:

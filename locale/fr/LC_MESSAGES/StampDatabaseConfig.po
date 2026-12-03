@@ -10,14 +10,13 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=cp1252\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: pygettext.py 1.5\n"
 
-
 #: StampDatabaseConfig.py:68
 msgid "Application Configuration"
-msgstr "Configuration de l\'application"
+msgstr "Configuration de l'application"
 
 #: StampDatabaseConfig.py:90
 msgid "Language:"
@@ -45,4 +44,4 @@ msgid ""
 "Please restart the application to apply language changes."
 msgstr ""
 "Configuration mise à jour avec succès.\n"
-"S\'il vous plait redémarrer l\'application pour prendre en compte les changements."
+"S'il vous plait redémarrer l'application pour prendre en compte les changements."
