@@ -1,0 +1,20 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: StampAlbum\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "An unexpected error occurred. The program keeps running, but it is safer to save your work and restart it."
+msgstr "Une erreur inattendue s'est produite. Le programme continue de fonctionner, mais il est plus sûr d'enregistrer votre travail et de le redémarrer."
+
+msgid "Unexpected error"
+msgstr "Erreur inattendue"
+
+msgid "A recovery copy of the album has been saved."
+msgstr "Une copie de secours de l'album a été enregistrée."
+
+msgid "Details were written to:"
+msgstr "Les détails ont été enregistrés dans :"
