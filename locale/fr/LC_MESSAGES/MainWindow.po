@@ -529,3 +529,18 @@ msgstr "L'album n'a pas pu être lu entièrement. Il est peut-être endommagé :
 
 msgid "The pages that could be read are displayed. Use 'Save As' to keep them under another name: the original file has not been modified."
 msgstr "Les pages lisibles sont affichées. Utilisez « Enregistrer sous » pour les conserver sous un autre nom : le fichier d'origine n'a pas été modifié."
+
+msgid "Open the PDF"
+msgstr "Ouvrir le PDF"
+
+msgid "The PDF file could not be written:"
+msgstr "Le fichier PDF n'a pas pu être écrit :"
+
+msgid "Also move the file '{name}' to the recycle bin"
+msgstr "Mettre aussi le fichier « {name} » à la corbeille"
+
+msgid "The file could not be moved to the recycle bin:"
+msgstr "Le fichier n'a pas pu être mis à la corbeille :"
+
+msgid "{n} page(s) saved in the PDF file:"
+msgstr "{n} page(s) enregistrée(s) dans le fichier PDF :"

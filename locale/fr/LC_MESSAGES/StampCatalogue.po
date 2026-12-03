@@ -393,3 +393,62 @@ msgstr "Le fichier n'a pas pu être écrit : il est probablement ouvert dans Exc
 
 msgid "The file could not be written:"
 msgstr "Le fichier n'a pas pu être écrit :"
+
+msgid "Database Type"
+msgstr "Type de base"
+
+msgid "Microsoft Access databases cannot be opened on this computer (pyodbc or the Access ODBC driver is missing). SQLite is used."
+msgstr "Les bases Microsoft Access ne peuvent pas être ouvertes sur cet ordinateur (pyodbc ou le pilote ODBC Access est absent). SQLite est utilisé."
+
+msgid "Back Up the Collection"
+msgstr "Sauvegarder la collection"
+
+msgid "Back Up the Collection..."
+msgstr "Sauvegarder la collection..."
+
+msgid "Save a copy of all your collections"
+msgstr "Enregistrer une copie de toutes vos collections"
+
+msgid "Restore a Backup"
+msgstr "Restaurer une sauvegarde"
+
+msgid "Restore a Backup..."
+msgstr "Restaurer une sauvegarde..."
+
+msgid "Replace your collections by a backup"
+msgstr "Remplacer vos collections par une sauvegarde"
+
+msgid "Open the Backups Folder"
+msgstr "Ouvrir le dossier des sauvegardes"
+
+msgid "Automatic daily backups of your collections"
+msgstr "Sauvegardes automatiques quotidiennes de vos collections"
+
+msgid "The backup has been restored."
+msgstr "La sauvegarde a été restaurée."
+
+msgid "Your collections were saved in:"
+msgstr "Vos collections ont été enregistrées dans :"
+
+msgid "This file is not a StampCatalogue collection."
+msgstr "Ce fichier n'est pas une collection StampCatalogue."
+
+msgid "Collection"
+msgstr "Collection"
+
+msgid "Catalogue"
+msgstr "Catalogue"
+
+msgid ""
+"Replace all your current collections by this backup?\n"
+"{path}\n"
+"\n"
+"The current collections are backed up first."
+msgstr ""
+"Remplacer toutes vos collections actuelles par cette sauvegarde ?\n"
+"{path}\n"
+"\n"
+"Les collections actuelles sont d'abord sauvegardées."
+
+msgid "The catalogue of '{country}' could not be opened:"
+msgstr "Le catalogue « {country} » n'a pas pu être ouvert :"

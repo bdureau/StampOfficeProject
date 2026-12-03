@@ -79,6 +79,13 @@ class CustomStampDlg(QDialog):
         self._init_db()
         self._create_ui()
 
+
+    def done(self, result):
+        """Close the database connections with the dialog (OK, Cancel, Esc, close box)."""
+        if getattr(self, "db", None) is not None:
+            self.db.close()
+        super().done(result)
+
     def _get_app_dir(self) -> Path:
         """
         Détermine le répertoire racine de l'application.

@@ -95,17 +95,36 @@ class DB:
         return cursor
 
     def loadBoxList(self):
-        """Retrieve all available stamp mount box names ordered by dimension."""
-        query = "SELECT pochette FROM StampBox ORDER BY lx, ly ASC"
+        """Retrieve all available stamp mount box names ordered by dimension.
+        Their sizes are kept in memory, so that getCurrentBox() still answers once
+        the dialog that opened the database is closed (and the connection with it)."""
+        query = "SELECT pochette, lx, ly FROM StampBox ORDER BY lx, ly ASC"
         res = self.DBExecute(self.dbCurMaster, query)
-        return [row[0] for row in res.fetchall()]
+        rows = res.fetchall()
+        self._box_sizes = {row[0]: [row[1], row[2]] for row in rows}
+        return [row[0] for row in rows]
 
     def getCurrentBox(self, SelectedBox: str):
         """Get width (lx) and height (ly) dimensions for a selected stamp box name."""
+        cached = getattr(self, "_box_sizes", None)
+        if cached is not None and (SelectedBox in cached or self.con_master is None):
+            return list(cached.get(SelectedBox, []))
         query = "SELECT lx, ly FROM StampBox WHERE pochette = ?"
         res = self.DBExecute(self.dbCurMaster, query, (SelectedBox,))
         row = res.fetchone()
         return [row[0], row[1]] if row else []
+
+    def close(self):
+        """Close the master and country connections (Access: releases the .ldb lock files)."""
+        for cursor_name, conn_name in (("dbCurCountry", "con_country"), ("dbCurMaster", "con_master")):
+            for name in (cursor_name, conn_name):
+                obj = getattr(self, name, None)
+                if obj is not None:
+                    try:
+                        obj.close()
+                    except Exception:   # noqa: BLE001 - already closed / driver error
+                        pass
+                    setattr(self, name, None)
 
     def loadStampType(self):
         """Retrieve distinct stamp category types from the active country catalogue."""
@@ -209,9 +228,3 @@ class DB:
         )
         return [row[0] for row in res.fetchall()]
 
-    def close(self):
-        """Explicitly close all active master and country database connections."""
-        if self.con_country:
-            self.con_country.close()
-        if self.con_master:
-            self.con_master.close()

@@ -14,24 +14,25 @@
 
 ### 📚 StampCatalogue (Collection & Mancolist Manager)
 * **Central Collection Management:**
-  * Centralized `collections.db` storing unlimited user-created collections (e.g., *"France Mint 1900-1950"*, *"Monaco Used"*).
-  * Opens country databases in **read-only mode** to guarantee catalogue integrity.
+  * Centralized `collections.db` storing unlimited user-created collections (e.g., *"France Mint 1900-1950"*, *"Monaco Used"*), kept in the user folder (`%LOCALAPPDATA%\StampCatalogue`) with an automatic daily backup (last 10 kept) and *Back Up* / *Restore* commands in the Collection menu.
+  * Each stamp of a collection is linked to its **catalogue record** (key): variants sharing a number are tracked separately, and correcting a number in StampDatabase keeps the link. Earlier files are converted automatically (a copy is kept).
+  * Opens country databases (SQLite, or Microsoft Access when chosen in the settings) in **read-only mode** to guarantee catalogue integrity.
 * **Filter & Search Module:**
   * Search stamps easily by Country, Type/Category, Year, or Yvert Catalog Number.
 * **Detailed Stamp Record & Image Viewer:**
   * Complete stamp details (Face value, color, description).
-  * Exact photo resolving engine matching Stamp Album catalogue conventions (`getPhotoName`).
+  * Exact photo resolving engine, with the naming rule shared by the whole suite (`PhotoNames.py`).
 * **Ownership Tracking:**
   * Track status (*Not Owned*, *Owned*, *Manco/Wanted*, *Ordered*), conditions (*MNH \*\**, *MH \**, *Cancelled*, *On Cover*), quantities, purchase prices, and custom notes.
 * **Excel Mancolist Generation:**
-  * Export styled, auto-formatted `.xlsx` Excel spreadsheets of missing or wanted stamps for any active collection using `openpyxl`.
+  * Export styled, auto-formatted `.xlsx` Excel spreadsheets of missing or wanted stamps for any active collection using `openpyxl` (a clear message is shown when the file is open in Excel).
 
 ---
 
 ## 🌐 Multi-Language Support
 
-* Fully localized user interfaces in **English** and **French** powered by standard `gettext` catalogs and `AppLanguage`.
-* Localized HTML help dialogs.
+* Fully localized user interfaces in **English** and **French** powered by standard `gettext` catalogs; the language is switched without restarting.
+* User manuals in PDF, in both languages (`Help/`).
 
 ---
 
@@ -39,14 +40,14 @@
 
 ### Prerequisites
 
-Ensure you have Python 3.8 or higher installed on your system.
+Ensure you have Python 3.9 or higher installed on your system (or use the Windows installer of the StampOffice suite).
 
 ### Dependencies
 
 Install the required Python packages using `pip`:
 
 ```bash
-pip install PyQt6 pyodbc
+pip install -r ../requirements.txt
 ```
 
 > **Note on Databases:**  

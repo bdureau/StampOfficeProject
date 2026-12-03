@@ -10,16 +10,9 @@ from PyQt6.QtWidgets import QLabel
 from PyQt6.QtGui import QDragEnterEvent, QDropEvent
 
 # Localization setup
-import gettext
-from SDAppPaths import get_locale_dir
-from SDAppLanguage import get_language
+from SDAppLanguage import translator
 
-gettext.find("StampDatabase")
-translate = gettext.translation(
-    'StampDatabase', localedir=str(get_locale_dir()), languages=[get_language()], fallback=True
-)
-translate.install()
-_ = translate.gettext
+_ = translator('StampDatabase')   # follows live language changes
 
 VALID_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 

@@ -8,20 +8,14 @@ for the StampDatabase application.
 import configparser
 from pathlib import Path
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QFormLayout, QComboBox, QDialogButtonBox, QMessageBox
+    QDialog, QVBoxLayout, QFormLayout, QComboBox, QDialogButtonBox
 )
 
-import gettext
-from SDAppPaths import get_locale_dir, read_config_into
+from SDAppPaths import read_config_into
 import ConfigFile
-from SDAppLanguage import get_language
+from SDAppLanguage import translator
 
-gettext.find("StampDatabaseConfig")
-translate = gettext.translation(
-    'StampDatabaseConfig', localedir=str(get_locale_dir()), languages=[get_language()], fallback=True
-)
-translate.install()
-_ = translate.gettext
+_ = translator('StampDatabaseConfig')   # follows live language changes
 
 
 class AppConfigManager:
@@ -133,14 +127,12 @@ def open_config(main_window):
             last_country=main_window.current_country or ""
         )
 
+        # New language: applied at once, no restart needed
         import SDAppLanguage
-        SDAppLanguage.get_language(force_reload=True)
+        if SDAppLanguage.set_language(selected_language):
+            main_window.retranslate_ui()
 
-        main_window.current_db_type = selected_db_type
-        main_window._load_country_list()
-
-        QMessageBox.information(
-            main_window,
-            _("Configuration"),
-            _("Configuration updated successfully.\nPlease restart the application to apply language changes.")
-        )
+        # New database type: the list of countries changes
+        if selected_db_type != main_window.current_db_type:
+            main_window.current_db_type = selected_db_type
+            main_window._load_country_list()

@@ -11,6 +11,8 @@ Author: Boris du Reau
 Year: 2022-2026
 """
 import sys
+from pathlib import Path
+from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QIcon
 from MainWindow import Window
@@ -38,6 +40,12 @@ def main():
     win = Window()
     ErrorHandler.set_window(win)
     win.show()
+
+    # Album given on the command line (double-click on a .sta file once the
+    # installer has associated the extension): opened after the recovery check
+    albums = [arg for arg in sys.argv[1:] if arg.lower().endswith(".sta") and Path(arg).is_file()]
+    if albums:
+        QTimer.singleShot(0, lambda: win.loadAlbumFromPath(str(Path(albums[0]).resolve())))
 
     # Start the Qt event loop
     sys.exit(app.exec())

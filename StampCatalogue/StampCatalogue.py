@@ -15,9 +15,11 @@ import sys
 import os
 import sqlite3
 import subprocess
+from datetime import date
+from pathlib import Path
 
 from PyQt6 import QtGui
-from PyQt6.QtCore import Qt, QSize
+from PyQt6.QtCore import Qt, QSize, QTimer, QUrl
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QComboBox, QLabel, QTableWidget, QTableWidgetItem, QPushButton,
@@ -25,7 +27,7 @@ from PyQt6.QtWidgets import (
     QFileDialog, QGroupBox, QFormLayout, QTextEdit, QSplitter,
     QDialog, QToolBar, QStyle
 )
-from PyQt6.QtGui import QPixmap, QIcon, QAction
+from PyQt6.QtGui import QPixmap, QIcon, QAction, QDesktopServices
 
 # Internal module imports
 import SCAppLanguage
@@ -33,7 +35,10 @@ from SCAppLanguage import _, get_language
 from SCAppPaths import get_app_dir, get_config_path
 from SCAboutDlg import SCAboutDlg
 from SCConfig import ConfigManager
+from SCCollectionFiles import (get_collection_path, get_backup_dir, daily_backup, list_backups,
+                               is_collection_file, restore_backup)
 from SCDatabase import (CollectionManagerDB, CountryCatalogueDB, STATUS_LABELS, CONDITION_LABELS,
+                        access_available, catalogue_extensions,
                         STATUS_NOT_OWNED, STATUS_OWNED, STATUS_WANTED, STATUS_MISSING,
                         status_label)
 from SCDialogs import ConfigurationDialog, CreateCollectionDialog
@@ -60,12 +65,25 @@ class MainWindow(QMainWindow):
         # Load Configuration
         self.config_manager = ConfigManager(get_config_path())
 
-        self.central_db = CollectionManagerDB(self.db_dir)
+        # Catalogues: SQLite, or Microsoft Access when chosen in the settings
+        self.db_type = self.config_manager.get_db_type()
+        if self.db_type == "access" and not access_available():
+            self.db_type = "sqlite"
+            QTimer.singleShot(0, self._warn_access_unavailable)
+
+        # Personal collection: user folder (moved from Databases once), daily backup
+        self.collection_path = get_collection_path(self.db_dir)
+        self.central_db = CollectionManagerDB(self.collection_path, self.db_dir, self.db_type)
+        try:
+            daily_backup(self.central_db)
+        except (OSError, sqlite3.Error):
+            pass
         self.country_db = None
 
         self.current_collection_id = None
         self.current_country = None
         self.selected_nbr = None
+        self.selected_key = None
         self.has_photo = False
 
         self.available_countries = self._detect_available_countries()
@@ -90,7 +108,14 @@ class MainWindow(QMainWindow):
         """Detect country database files in the Databases folder."""
         if not self.db_dir.exists():
             return []
-        return sorted([f.stem for f in self.db_dir.glob("*.db") if f.stem not in ["master", "collections"]])
+        extensions = catalogue_extensions(getattr(self, "db_type", "sqlite"))
+        return sorted({f.stem for f in self.db_dir.iterdir()
+                       if f.suffix.lower() in extensions and f.stem.lower() not in ("master", "collections")})
+
+    def _warn_access_unavailable(self):
+        QMessageBox.warning(self, _("Database Type"),
+                            _("Microsoft Access databases cannot be opened on this computer "
+                              "(pyodbc or the Access ODBC driver is missing). SQLite is used."))
 
     # ------------------------------------------------------------------ building the window
     def _create_actions(self):
@@ -104,6 +129,16 @@ class MainWindow(QMainWindow):
         icon_del = self._get_icon("trash.png", QStyle.StandardPixmap.SP_TrashIcon)
         self.action_del_coll = QAction(icon_del, "", self)
         self.action_del_coll.triggered.connect(self._delete_collection)
+
+        # Actions: backups of the collection
+        icon_backup = self._get_icon("save.png", QStyle.StandardPixmap.SP_DialogSaveButton)
+        self.action_backup = QAction(icon_backup, "", self)
+        self.action_backup.triggered.connect(self._backup_collection)
+        self.action_restore = QAction(self._get_icon("open.png", QStyle.StandardPixmap.SP_DialogOpenButton), "", self)
+        self.action_restore.triggered.connect(self._restore_collection)
+        self.action_backup_dir = QAction(self._get_icon("folder.png", QStyle.StandardPixmap.SP_DirOpenIcon), "", self)
+        self.action_backup_dir.triggered.connect(
+            lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(get_backup_dir()))))
 
         # Action: Export Mancolist
         icon_export = self._get_icon("export_to_csv.png", QStyle.StandardPixmap.SP_DialogSaveButton)
@@ -139,6 +174,10 @@ class MainWindow(QMainWindow):
         self.collection_menu = menu_bar.addMenu("")
         self.collection_menu.addAction(self.action_new_coll)
         self.collection_menu.addAction(self.action_del_coll)
+        self.collection_menu.addSeparator()
+        self.collection_menu.addAction(self.action_backup)
+        self.collection_menu.addAction(self.action_restore)
+        self.collection_menu.addAction(self.action_backup_dir)
         self.collection_menu.addSeparator()
         self.collection_menu.addAction(self.action_exit)
 
@@ -314,6 +353,9 @@ class MainWindow(QMainWindow):
                 (self.action_new_coll, "New Collection...", "Create a new collection"),
                 (self.action_del_coll, "Delete Collection", "Delete current collection"),
                 (self.action_export_mancolist, "Export Mancolist (Excel)", "Export missing stamps to Excel"),
+                (self.action_backup, "Back Up the Collection...", "Save a copy of all your collections"),
+                (self.action_restore, "Restore a Backup...", "Replace your collections by a backup"),
+                (self.action_backup_dir, "Open the Backups Folder", "Automatic daily backups of your collections"),
                 (self.action_config, "Settings...", "Configure application settings"),
                 (self.action_manual, "User Manual", "Open user manual"),
                 (self.action_about, "About", "About StampCatalogue"),
@@ -377,12 +419,65 @@ class MainWindow(QMainWindow):
             if new_lang != get_language():
                 SCAppLanguage.set_language(new_lang)
 
+            # New database type: applied at once (catalogues .db or .mdb / .accdb)
             if new_db_type != old_db_type:
-                QMessageBox.information(
-                    self,
-                    _("Settings Saved"),
-                    _("The database type will be used the next time the application starts.")
-                )
+                self._apply_db_type(new_db_type)
+
+    def _apply_db_type(self, db_type: str):
+        """Read the catalogues with another database type, without restarting."""
+        if db_type == "access" and not access_available():
+            self._warn_access_unavailable()
+            db_type = "sqlite"
+        self.db_type = db_type
+        self.central_db.db_type = db_type
+        self.available_countries = self._detect_available_countries()
+        index = self.combo_collections.currentIndex()
+        if index >= 0:
+            self._on_collection_changed(index)
+
+    # ------------------------------------------------------------------ backups
+    def _backup_collection(self):
+        """Save a copy of the collection file where the user wants."""
+        default = str(Path.home() / f"collections-{date.today():%Y-%m-%d}.db")
+        path, _filter = QFileDialog.getSaveFileName(self, _("Back Up the Collection"), default,
+                                                    f"{_('Collection')} (*.db)")
+        if not path:
+            return
+        try:
+            self.central_db.backup_to(Path(path))
+        except (OSError, sqlite3.Error) as e:
+            QMessageBox.critical(self, _("Back Up the Collection"),
+                                 _("The file could not be written:") + f"\n{path}\n\n{e}")
+            return
+        QMessageBox.information(self, _("Back Up the Collection"),
+                                _("Your collections were saved in:") + f"\n{path}")
+
+    def _restore_collection(self):
+        """Replace the collection by a backup (automatic one or a saved copy)."""
+        backups = list_backups()
+        start = str(backups[0]) if backups else str(get_backup_dir())
+        path, _filter = QFileDialog.getOpenFileName(self, _("Restore a Backup"), start,
+                                                    f"{_('Collection')} (*.db)")
+        if not path:
+            return
+        if not is_collection_file(Path(path)):
+            QMessageBox.warning(self, _("Restore a Backup"),
+                                _("This file is not a StampCatalogue collection."))
+            return
+        if QMessageBox.question(
+                self, _("Restore a Backup"),
+                _("Replace all your current collections by this backup?\n{path}\n\n"
+                  "The current collections are backed up first.").format(path=path)
+        ) != QMessageBox.StandardButton.Yes:
+            return
+        self.central_db.close()
+        try:
+            restore_backup(Path(path), self.collection_path)
+        finally:
+            # Reopen (the restored file is converted if it comes from an earlier version)
+            self.central_db = CollectionManagerDB(self.collection_path, self.db_dir, self.db_type)
+        self._load_collections()
+        QMessageBox.information(self, _("Restore a Backup"), _("The backup has been restored."))
 
     def _show_about(self):
         """Display about dialog."""
@@ -395,9 +490,9 @@ class MainWindow(QMainWindow):
         doc_dir = self.base_dir / "Help"
 
         if lang == "fr":
-            help_file = doc_dir / "StampCatalogue Documentation Utilisateur19-10-2026.pdf"
+            help_file = doc_dir / "StampCatalogue Documentation utilisateur.pdf"
         else:
-            help_file = doc_dir / "StampCatalogue User Guide19-10-2026.pdf"
+            help_file = doc_dir / "StampCatalogue User Guide.pdf"
 
         if help_file.exists():
             try:
@@ -483,7 +578,15 @@ class MainWindow(QMainWindow):
 
         if self.country_db:
             self.country_db.close()
-        self.country_db = CountryCatalogueDB(self.current_country, self.db_dir)
+            self.country_db = None
+        try:
+            self.country_db = CountryCatalogueDB(self.current_country, self.db_dir, self.db_type)
+        except Exception as e:  # noqa: BLE001 - catalogue missing, Access driver error...
+            self._clear_ui()
+            QMessageBox.warning(self, _("Catalogue"),
+                                _("The catalogue of '{country}' could not be opened:").format(
+                                    country=self.current_country) + f"\n{e}")
+            return
 
         # First item "All" carries no data (None = no filter), whatever its translated text
         self.combo_type.blockSignals(True)
@@ -529,7 +632,7 @@ class MainWindow(QMainWindow):
             self.table.setItem(row_idx, 3, QTableWidgetItem(str(valcolor or "")))
             self.table.setItem(row_idx, 4, QTableWidgetItem(str(desc or "")))
 
-            user_data = user_items.get(str(nbr))
+            user_data = user_items.get(str(key))      # collection items: by record key
             status_code = user_data[0] if user_data else STATUS_NOT_OWNED
             status_item = QTableWidgetItem(status_label(status_code))
 
@@ -546,9 +649,10 @@ class MainWindow(QMainWindow):
         self.table.setSortingEnabled(True)
 
         # Keep the selected stamp selected (without reloading the form being edited)
-        if self.selected_nbr is not None:
+        if self.selected_key is not None:
             for row in range(self.table.rowCount()):
-                if self.table.item(row, 0).text() == str(self.selected_nbr):
+                data = self.table.item(row, 0).data(Qt.ItemDataRole.UserRole)
+                if data and str(data[5]) == str(self.selected_key):
                     self.table.selectRow(row)
                     break
         self.table.blockSignals(False)
@@ -564,6 +668,7 @@ class MainWindow(QMainWindow):
 
         nbr, year, stype, valcolor, desc, key, sub_nbr, user_data = stamp_data
         self.selected_nbr = nbr
+        self.selected_key = key
 
         self.lbl_year.setText(str(year or "-"))
         self.lbl_yvert.setText(str(nbr or "-"))
@@ -627,15 +732,16 @@ class MainWindow(QMainWindow):
 
     def _save_stamp_status(self):
         """Save ownership details to the collection database."""
-        if not self.selected_nbr or self.current_collection_id is None:
+        if self.selected_key is None or self.current_collection_id is None:
             return
 
         status = self.combo_status.currentData()
         if status == STATUS_NOT_OWNED:
-            self.central_db.remove_item(self.current_collection_id, self.selected_nbr)
+            self.central_db.remove_item(self.current_collection_id, self.selected_key)
         else:
             self.central_db.save_item(
                 collection_id=self.current_collection_id,
+                stamp_key=self.selected_key,
                 stamp_nbr=self.selected_nbr,
                 status=status,
                 condition=self.combo_condition.currentData(),
@@ -657,7 +763,7 @@ class MainWindow(QMainWindow):
         mancolist = []
         for stamp in stamps:
             nbr, year, stype, valcolor, desc, key, sub_nbr = stamp
-            user_data = user_items.get(str(nbr))
+            user_data = user_items.get(str(key))
             status = user_data[0] if user_data else STATUS_MISSING
 
             if not user_data or status in (STATUS_WANTED, STATUS_MISSING):

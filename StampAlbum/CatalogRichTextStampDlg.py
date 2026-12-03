@@ -9,6 +9,7 @@ Author: Boris du Reau
 """
 
 from PyQt6.QtCore import Qt
+from PhotoNames import photo_name
 from PyQt6 import QtGui
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel,
@@ -47,6 +48,13 @@ class CatalogRichTextStampDlg(QDialog):
 
         self._create_ui()
         self.populateData(lastStampObj)
+
+
+    def done(self, result):
+        """Close the database connections with the dialog (OK, Cancel, Esc, close box)."""
+        if getattr(self, "db", None) is not None:
+            self.db.close()
+        super().done(result)
 
     def get_configured_country(self) -> str:
         """Read default country from configuration file."""
@@ -385,57 +393,8 @@ class CatalogRichTextStampDlg(QDialog):
                     self.photo.setPixmap(pix.scaledToHeight(180, Qt.TransformationMode.SmoothTransformation))
 
     def getPhotoName(self, stampNumber, stampType, stampSubNbr):
-        """Construct standard image file name based on stamp category prefix."""
-        subNbr = f"-{stampSubNbr}" if stampSubNbr is not None else ""
-        type_prefix = str(stampNumber)[:2]
-
-        mapping = {
-            "A ": f"T01-030-{stampNumber[2:]}{subNbr}.jpg",
-            "BF": f"T01-080-{stampNumber[3:]}{subNbr}.jpg",
-            "S ": f"T01-170-{stampNumber[2:]}{subNbr}.jpg",
-            "BC": f"T01-000-BC{stampNumber[3:]}{subNbr}.jpg",
-            "B ": f"T01-000-B{stampNumber[2:]}{subNbr}.jpg",
-            "P ": f"T01-000-P{stampNumber[2:]}{subNbr}.jpg",
-            "PR": f"T01-420-{stampNumber[3:]}{subNbr}.jpg",
-            "FM": f"T01-190-{stampNumber[3:]}{subNbr}.jpg",
-            "TA": f"T01-270-{stampNumber[3:]}{subNbr}.jpg",
-            "CR": f"T01-565-{stampNumber[3:]}{subNbr}.jpg",
-            "GU": f"T01-150-{stampNumber[3:]}{subNbr}.jpg",
-            "AL": f"T01-110-{stampNumber[3:]}{subNbr}.jpg",
-            "JN": f"T01-160-{stampNumber[3:]}{subNbr}.jpg",
-            "PC": f"T01-120-{stampNumber[3:]}{subNbr}.jpg",
-            "CP": f"T01-130-{stampNumber[3:]}{subNbr}.jpg",
-            "FP": f"T01-140-{stampNumber[3:]}{subNbr}.jpg",
-            "CF": f"T01-180-CF-{stampNumber[3:]}{subNbr}.jpg",
-            "CO": f"T01-200-{stampNumber[3:]}{subNbr}.jpg",
-            "TL": f"T01-210-{stampNumber[3:]}{subNbr}.jpg",
-            "MT": f"T01-211-{stampNumber[3:]}{subNbr}.jpg",
-            "TE": f"T01-215-{stampNumber[3:]}{subNbr}.jpg",
-            "GR": f"T01-220-{stampNumber[3:]}{subNbr}.jpg",
-            "PM": f"T01-230-{stampNumber[3:]}{subNbr}.jpg",
-            "F ": f"T01-240-{stampNumber[2:]}{subNbr}.jpg",
-            "F-": f"T01-000-F{stampNumber[2:]}{subNbr}.jpg",
-            "BI": f"T01-250-{stampNumber[2:]}{subNbr}.jpg",
-            "MA": f"T01-251-{stampNumber[2:]}{subNbr}.jpg",
-            "DI": f"T01-260-{stampNumber[2:]}{subNbr}.jpg",
-        }
-
-        if type_prefix in mapping:
-            return mapping[type_prefix]
-
-        clean_type = stampType.strip()
-        if clean_type == "COURS INSTRUCTION":
-            return f"T01-252-{stampNumber}{subNbr}.jpg"
-        elif clean_type == "Préoblitéré COURS INSTRUCTION":
-            return f"T01-253-{stampNumber}{subNbr}.jpg"
-        elif clean_type == "RECOUVREMENT COURS INSTRUCTION":
-            return f"T01-254-{stampNumber}{subNbr}.jpg"
-        elif clean_type == "TAXES COURS INSTRUCTION":
-            return f"T01-255-{stampNumber}{subNbr}.jpg"
-        elif clean_type == "POSTE AERIENNE MILITAIRE":
-            return f"T01-256-{stampNumber}{subNbr}.jpg"
-
-        return f"T01-000-{stampNumber}{subNbr}.jpg"
+        """Picture file name of a stamp (shared rule, see PhotoNames.py)."""
+        return photo_name(stampNumber, stampType, stampSubNbr)
 
     def createStamp(self):
         """Validate inputs and instantiate a RichTextStamp object onto the scene."""

@@ -9,6 +9,7 @@ Year: 2026
 """
 
 import sys
+from PhotoNames import photo_name
 import sqlite3
 from pathlib import Path
 import shutil  # Requis pour la méthode handle_dropped_image
@@ -35,16 +36,10 @@ import StampDatabaseConfig
 import translateXLSXDatabase
 
 # Localization setup
-import gettext
 from SDAppPaths import get_locale_dir, get_config_path
-from SDAppLanguage import get_language
+from SDAppLanguage import get_language, translator
 
-gettext.find("StampDatabase")
-translate = gettext.translation(
-    'StampDatabase', localedir=str(get_locale_dir()), languages=[get_language()], fallback=True
-)
-translate.install()
-_ = translate.gettext
+_ = translator('StampDatabase')   # follows live language changes
 
 
 class MainWindow(QMainWindow):
@@ -465,6 +460,10 @@ class MainWindow(QMainWindow):
         import pyodbc
         access_path = Path(file_path)
         country_name = access_path.stem
+        problem = self._country_name_problem(country_name)
+        if problem:   # e.g. master.mdb would replace the mount boxes database
+            QMessageBox.warning(self, _("Error"), problem)
+            return
         out_path = self.db_dir / f"{country_name}.db"
 
         if out_path.exists():
@@ -532,6 +531,23 @@ class MainWindow(QMainWindow):
         except Exception as e:
             QMessageBox.critical(self, _("Conversion Error"), f"{_('Error importing Access database:')}\n{str(e)}")
 
+    # Characters refused by Windows in file names, and names used by the suite itself
+    _FORBIDDEN_CHARS = '\\/:*?"<>|'
+    _RESERVED_NAMES = {"con", "prn", "aux", "nul", "master", "collections",
+                       *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
+
+    def _country_name_problem(self, name: str):
+        """Message explaining why a country name cannot be a database file name, or None."""
+        bad = sorted({c for c in name if c in self._FORBIDDEN_CHARS or ord(c) < 32})
+        if bad:
+            return _("The country name cannot contain these characters: {chars}").format(
+                chars=" ".join(bad))
+        if name.endswith((".", " ")):
+            return _("The country name cannot end with a dot or a space.")
+        if name.lower() in self._RESERVED_NAMES:
+            return _("'{name}' is reserved and cannot be used as a country name.").format(name=name)
+        return None
+
     def create_new_sqlite_db(self):
         if self.current_db_type != "sqlite":
             QMessageBox.warning(self, _("SQLite Only"), _("Creating a new database is only supported for SQLite."))
@@ -540,9 +556,14 @@ class MainWindow(QMainWindow):
         dialog = CreateDatabaseDialog(self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             data = dialog.get_data()
-            country = data["country"]
+            country = (data["country"] or "").strip()
             if not country:
                 QMessageBox.warning(self, _("Error"), _("Country name cannot be empty."))
+                return
+
+            problem = self._country_name_problem(country)
+            if problem:
+                QMessageBox.warning(self, _("Error"), problem)
                 return
 
             db_path = self.db_dir / f"{country}.db"
@@ -594,6 +615,11 @@ class MainWindow(QMainWindow):
 
     def _on_country_changed(self, index):
         if not self._check_unsaved_changes():
+            # Cancelled: the list shows the database that is really still open
+            if self.current_country:
+                self.combo_country.blockSignals(True)
+                self.combo_country.setCurrentText(self.current_country)
+                self.combo_country.blockSignals(False)
             return
 
         country_name = self.combo_country.currentText()
@@ -858,53 +884,9 @@ class MainWindow(QMainWindow):
                 return False
         return True
 
-    def getPhotoName(self, stampNumber: str, stampType: str, stampSubNbr) -> str:
-        subNbr = f"-{stampSubNbr}" if stampSubNbr is not None and str(stampSubNbr).strip() not in ["", "None"] else ""
-        stampNumber_str = str(stampNumber)
-        type_prefix = stampNumber_str[0:2]
-
-        prefix_map = {
-            "A ": f"T01-030-{stampNumber_str[2:]}{subNbr}.jpg",
-            "BF": f"T01-080-{stampNumber_str[3:]}{subNbr}.jpg",
-            "S ": f"T01-170-{stampNumber_str[2:]}{subNbr}.jpg",
-            "BC": f"T01-000-BC{stampNumber_str[3:]}{subNbr}.jpg",
-            "B ": f"T01-000-B{stampNumber_str[2:]}{subNbr}.jpg",
-            "P ": f"T01-000-P{stampNumber_str[2:]}{subNbr}.jpg",
-            "PR": f"T01-420-{stampNumber_str[3:]}{subNbr}.jpg",
-            "FM": f"T01-190-{stampNumber_str[3:]}{subNbr}.jpg",
-            "TA": f"T01-270-{stampNumber_str[3:]}{subNbr}.jpg",
-            "CR": f"T01-565-{stampNumber_str[3:]}{subNbr}.jpg",
-            "GU": f"T01-150-{stampNumber_str[3:]}{subNbr}.jpg",
-            "AL": f"T01-110-{stampNumber_str[3:]}{subNbr}.jpg",
-            "JN": f"T01-160-{stampNumber_str[3:]}{subNbr}.jpg",
-            "PC": f"T01-120-{stampNumber_str[3:]}{subNbr}.jpg",
-            "CP": f"T01-130-{stampNumber_str[3:]}{subNbr}.jpg",
-            "FP": f"T01-140-{stampNumber_str[3:]}{subNbr}.jpg",
-            "CF": f"T01-180-CF-{stampNumber_str[3:]}{subNbr}.jpg",
-            "CO": f"T01-200-{stampNumber_str[3:]}{subNbr}.jpg",
-            "TL": f"T01-210-{stampNumber_str[3:]}{subNbr}.jpg",
-            "MT": f"T01-211-{stampNumber_str[3:]}{subNbr}.jpg",
-            "TE": f"T01-215-{stampNumber_str[3:]}{subNbr}.jpg",
-            "GR": f"T01-220-{stampNumber_str[3:]}{subNbr}.jpg",
-            "PM": f"T01-230-{stampNumber_str[3:]}{subNbr}.jpg",
-            "F ": f"T01-240-{stampNumber_str[2:]}{subNbr}.jpg",
-            "F-": f"T01-000-F{stampNumber_str[2:]}{subNbr}.jpg",
-            "BI": f"T01-250-{stampNumber_str[2:]}{subNbr}.jpg",
-            "MA": f"T01-251-{stampNumber_str[2:]}{subNbr}.jpg",
-            "DI": f"T01-260-{stampNumber_str[2:]}{subNbr}.jpg"
-        }
-        if type_prefix in prefix_map:
-            return prefix_map[type_prefix]
-
-        stampType_str = str(stampType).strip() if stampType else ""
-        type_str_map = {
-            "COURS INSTRUCTION": f"T01-252-{stampNumber_str}{subNbr}.jpg",
-            "Préoblitéré COURS INSTRUCTION": f"T01-253-{stampNumber_str}{subNbr}.jpg",
-            "RECOUVREMENT COURS INSTRUCTION": f"T01-254-{stampNumber_str}{subNbr}.jpg",
-            "TAXES COURS INSTRUCTION": f"T01-255-{stampNumber_str}{subNbr}.jpg",
-            "POSTE AERIENNE MILITAIRE": f"T01-256-{stampNumber_str}{subNbr}.jpg"
-        }
-        return type_str_map.get(stampType_str, f"T01-000-{stampNumber_str}{subNbr}.jpg")
+    def getPhotoName(self, stampNumber, stampType, stampSubNbr):
+        """Picture file name of a stamp (shared rule, see PhotoNames.py)."""
+        return photo_name(stampNumber, stampType, stampSubNbr)
 
     def _find_file_case_insensitive(self, folder_path: Path, filename: str) -> Path:
         if not folder_path.is_dir():
@@ -969,12 +951,60 @@ class MainWindow(QMainWindow):
         from SDPochettes import PochettesDialog
         PochettesDialog(self.db_dir, self.current_db_type, self).exec()
 
+    def retranslate_ui(self):
+        """Rebuild the window in the current language, without closing the database:
+        the open country, the pending (unsaved) changes, the undo history, the
+        filters and the selected record are kept."""
+        type_index, type_text = self.combo_type.currentIndex(), self.combo_type.currentText()
+        year_index, year_text = self.combo_year.currentIndex(), self.combo_year.currentText()
+        search_text = self.edit_search_nbr.text()
+        selected = None
+        row = self.table.currentRow()
+        if row >= 0 and self.table.item(row, 0) is not None:
+            selected = self.table.item(row, 0).data(Qt.ItemDataRole.UserRole)
+
+        self.menuBar().clear()
+        for toolbar in self.findChildren(QToolBar):
+            self.removeToolBar(toolbar)
+            toolbar.deleteLater()
+        old_central = self.centralWidget()
+        self._init_ui()
+        self._init_menubar()
+        self._init_toolbar()
+        if old_central is not None:
+            old_central.deleteLater()
+
+        self.combo_country.blockSignals(True)
+        self.combo_country.addItems(self.available_countries)
+        if self.current_country:
+            self.combo_country.setCurrentText(self.current_country)
+        self.combo_country.blockSignals(False)
+        self.act_create_db.setEnabled(self.current_db_type == "sqlite")
+
+        if self.db_adapter:
+            self.reload_filters_and_table()
+            for combo, index, text in ((self.combo_type, type_index, type_text),
+                                       (self.combo_year, year_index, year_text)):
+                combo.blockSignals(True)
+                if index <= 0:
+                    combo.setCurrentIndex(0)         # "All", in the new language
+                else:
+                    combo.setCurrentText(text)
+                combo.blockSignals(False)
+            self.edit_search_nbr.blockSignals(True)
+            self.edit_search_nbr.setText(search_text)
+            self.edit_search_nbr.blockSignals(False)
+            self._refresh_table()
+            if selected:
+                self._select_stamp_by_key_or_nbr(selected[0], selected[1])
+        self._update_dirty_state(self.undo_stack.isClean())
+
     def open_config(self):
         StampDatabaseConfig.open_config(self)
 
     def open_manual(self):
         doc_dir = self.base_dir / "Help"
-        manual_filename = "StampDatabase Manuel utilisateur 19-10-2026.pdf" if self.config_manager.language == "fr" else "StampDatabase User Manual 19-10-2026.pdf"
+        manual_filename = "StampDatabase Manuel utilisateur.pdf" if get_language() == "fr" else "StampDatabase User Manual.pdf"
         manual_path = doc_dir / manual_filename
         if manual_path.exists():
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(manual_path)))
@@ -999,6 +1029,8 @@ if __name__ == '__main__':
     # Unexpected errors: message + log (…/StampDatabase/error.log) instead of closing
     import ErrorHandler
     ErrorHandler.install("StampDatabase", get_locale_dir(), get_language)
+    import SDAppLanguage
+    SDAppLanguage.install_qt_translator()   # OK, Cancel, Yes, No in the interface language
     window = MainWindow()
     ErrorHandler.set_window(window)
     window.show()

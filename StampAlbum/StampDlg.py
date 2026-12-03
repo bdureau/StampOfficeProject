@@ -6,6 +6,7 @@ Dialog window for selecting and creating stamp items from catalog Databases.
 Author: Boris du Reau
 """
 import sys
+from PhotoNames import photo_name
 from PyQt6.QtCore import Qt
 from pathlib import Path
 from PyQt6 import QtGui
@@ -52,6 +53,13 @@ class StampDlg(QDialog):
             print(lastStampObj['year'])
             print(lastStampObj['type'])
             print(lastStampObj['nbr'])
+
+
+    def done(self, result):
+        """Close the database connections with the dialog (OK, Cancel, Esc, close box)."""
+        if getattr(self, "db", None) is not None:
+            self.db.close()
+        super().done(result)
 
     def _get_app_dir(self) -> Path:
         """
@@ -501,122 +509,8 @@ class StampDlg(QDialog):
         print("Current pochette %s" % item.text())
 
     def getPhotoName(self, stampNumber, stampType, stampSubNbr):
-        """Generate relative photo image file name based on stamp category prefix."""
-        #nbr = ""
-        subNbr = ""
-
-        if stampSubNbr is not None:
-            subNbr = "-" + str(stampSubNbr)
-
-        type = str(stampNumber)[0:2]
-
-
-        # Aérien
-        if type == "A ":
-            nbr = "T01-030-" + stampNumber[2:len(stampNumber)] + subNbr + ".jpg"
-        # Bloc feuillet
-        elif type == "BF":
-            nbr = "T01-080-" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-        # Service
-        elif type == "S ":
-            nbr = "T01-170-" + stampNumber[2:len(stampNumber)] + subNbr + ".jpg"
-        # bloc carnet
-        elif type == "BC":
-            nbr = "T01-000-BC" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-        # bande
-        elif type == "B ":
-            nbr = "T01-000-B" + stampNumber[2:len(stampNumber)] + subNbr + ".jpg"
-        # paire
-        elif type == "P ":
-            nbr = "T01-000-P" + stampNumber[2:len(stampNumber)] + subNbr + ".jpg"
-        # préoblitéré
-        elif type == "PR":
-            nbr = "T01-420-" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-        # franchise militaire
-        elif type == "FM":
-            nbr = "T01-190-" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-        # taxe
-        elif type == "TA":
-            nbr = "T01-270-" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-        # croix rouge
-        elif type == "CR":
-            nbr = "T01-565-" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-        # Guerre
-        elif type == "GU":
-            nbr = "T01-150-" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-        # Alsace Lorraine
-        elif type == "AL":
-            nbr = "T01-110-" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-        # Journaux
-        elif type == "JN":
-            nbr = "T01-160-" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-        # Petit colis
-        elif type == "PC":
-            nbr = "T01-120-" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-        # colis postaux
-        elif type == "CP":
-            nbr = "T01-130-" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-        # Fiscaux postaux
-        elif type == "FP":
-            nbr = "T01-140-" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-        # CFA
-        elif type == "CF":
-            nbr = "T01-180-CF-" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-
-        # colonies
-        elif type == "CO":
-            nbr = "T01-200-" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-        # télégraphe
-        elif type == "TL":
-            nbr = "T01-210-" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-        # telegraphe militaire
-        elif type == "MT":
-            nbr = "T01-211-" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-        # téléphone
-        elif type == "TE":
-            nbr = "T01-215-" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-        # Greve
-        elif type == "GR":
-            nbr = "T01-220-" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-        # Poste Montenegrine
-        elif type == "PM":
-            nbr = "T01-230-" + stampNumber[3:len(stampNumber)] + subNbr + ".jpg"
-        # fictifs
-        elif type == "F ":
-            nbr = "T01-240-" + stampNumber[2:len(stampNumber)] + subNbr + ".jpg"
-        # fictifs
-        elif type == "F-":
-            nbr = "T01-000-F" + stampNumber[2:len(stampNumber)] + subNbr + ".jpg"
-        # bienfaisance
-        elif type == "BI":
-            nbr = "T01-250-" + stampNumber[2:len(stampNumber)] + subNbr + ".jpg"
-        # mandat
-        elif type == "MA":
-            nbr = "T01-251-" + stampNumber[2:len(stampNumber)] + subNbr + ".jpg"
-        # distributeur
-        elif type == "DI":
-            nbr = "T01-260-" + stampNumber[2:len(stampNumber)] + subNbr + ".jpg"
-        # instruction
-        #elif type == "CI":
-        #    nbr = "T01-250-" + stampNumber[2:len(stampNumber)] + subNbr + ".jpg"
-        else:
-            #COURS INSTRUCTION
-            if stampType == "COURS INSTRUCTION":
-                nbr = "T01-252-" + stampNumber + subNbr + ".jpg"
-            #préoblitéré
-            elif stampType == "Préoblitéré COURS INSTRUCTION":
-                nbr = "T01-253-" + stampNumber + subNbr + ".jpg"
-            elif stampType == "RECOUVREMENT COURS INSTRUCTION":
-                nbr = "T01-254-" + stampNumber + subNbr + ".jpg"
-            elif stampType.strip() == "TAXES COURS INSTRUCTION":
-                nbr = "T01-255-" + stampNumber + subNbr + ".jpg"
-            elif stampType.strip() == "POSTE AERIENNE MILITAIRE":
-                nbr = "T01-256-" + stampNumber + subNbr + ".jpg"
-            #Poste
-            else:
-                nbr = "T01-000-" + stampNumber + subNbr + ".jpg"
-
-        return nbr
+        """Picture file name of a stamp (shared rule, see PhotoNames.py)."""
+        return photo_name(stampNumber, stampType, stampSubNbr)
 
     def getBoxInfo(self, box):
         """Retrieve box dimensions from database by mount box name."""

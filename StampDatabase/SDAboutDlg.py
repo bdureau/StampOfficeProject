@@ -18,14 +18,9 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtGui import QPixmap, QFont
 
 # Localization setup
-import gettext
-from SDAppPaths import get_locale_dir
-from SDAppLanguage import get_language
+from SDAppLanguage import get_language, translator
 
-gettext.find("SDAboutDlg")
-translate = gettext.translation('SDAboutDlg', localedir=str(get_locale_dir()), languages=[get_language()], fallback=True)
-translate.install()
-_ = translate.gettext
+_ = translator('SDAboutDlg')   # follows live language changes
 
 
 class SDAboutDlg(QDialog):

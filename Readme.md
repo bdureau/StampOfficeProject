@@ -22,11 +22,14 @@ Create and customize stamp album pages using stamp catalogue data and images.
 - Use grids, zoom controls, rulers, and guide lines for precise positioning.
 - Add text, rich-text content, images, decorative borders, page numbers, and headers.
 - Organize pages using a tabbed interface and page thumbnails.
-- Undo and redo editing operations.
+- Undo and redo editing operations (including text changes and pastes).
+- Copy, cut and paste every kind of object, on the same page or another one; successive pastes are offset.
 - Import album layouts from AlbumEasy text files.
-- Save and reopen album projects.
+- Save (Ctrl+S) and Save As (Ctrl+Shift+S); the previous version is kept as `<album>.sta.bak`.
+- Automatic recovery copy every few minutes, offered back after an abnormal shutdown.
+- Recent albums list; albums open with a double-click once the installer has associated `.sta` files.
 - Preview and export individual pages or complete albums to PDF.
-- Use localized interfaces and help content.
+- Interface language (English / French) switched without restarting.
 
 StampAlbum is designed to provide a flexible, graphical alternative to manually preparing album pages.
 
@@ -42,7 +45,9 @@ Manage personal stamp collections using the catalogue databases.
 - Track ownership status, including owned, missing, wanted, and ordered stamps.
 - Record stamp condition, quantity, purchase price, and personal notes.
 - Generate formatted Excel mancolists (`.xlsx`) for missing or wanted stamps.
-- Access country catalogues without modifying their records.
+- Access country catalogues (SQLite or Microsoft Access) without modifying their records.
+- Each stamp of a collection is linked to its catalogue record: variants sharing a number are tracked separately.
+- The collections are kept in the user folder, with an automatic daily backup and Back up / Restore commands.
 
 StampCatalogue separates the reference catalogue from personal collection data, allowing the same catalogue to support different collections.
 
@@ -54,8 +59,11 @@ Maintain the country-specific stamp databases used by the other applications.
 
 - Browse and edit stamp catalogue records.
 - Add, modify, and delete stamp records.
-- Import and export catalogue data using CSV files.
-- Undo and redo database editing operations.
+- Edit records in the form or directly in the table.
+- Import and export catalogue data using CSV (UTF-8 or Excel/Windows encoding) and Excel files; records already present are updated instead of duplicated.
+- Manage the stamp mount boxes (pochettes) used by StampAlbum.
+- Undo and redo database editing operations (a whole import is undone at once).
+- Interface language switched without restarting.
 - Inspect catalogue metadata, including author, country, description, version, catalogue, and language.
 - Support SQLite and Microsoft Access databases.
 - Check the availability of Microsoft Access database support.
@@ -105,8 +113,13 @@ StampOfficeProject/
 ├── StampCatalogue/  # Collection and mancolist manager
 ├── StampDatabase/   # Catalogue administration
 ├── StampPhoto/      # Stamp photo viewer and converter
-└── utilities/       # Supporting utilities
+├── packaging/       # Build of the executables and of the Windows installer
+└── requirements.txt # Python dependencies
 ```
+
+Shared code is kept identical in the application folders that need it:
+`ErrorHandler.py` (unexpected errors), `ConfigFile.py` (settings format) and
+`PhotoNames.py` (picture file names of the stamps).
 
 ### Technology stack
 
@@ -118,22 +131,35 @@ StampOfficeProject/
 | Database access | `sqlite3`, optional `pyodbc` |
 | Image processing | `Pillow` (PIL) |
 | Excel binary parsing | `olefile` (for Feuille Album 4 `.xls` files) |
-| Collection export | `openpyxl` |
+| Excel import / export | `openpyxl` |
+| Spell checking | `pyspellchecker` (StampAlbum rich texts) |
+| Catalogue translation | `pandas`, `deep-translator` (StampDatabase, internet) |
+| Executables and installer | PyInstaller, Inno Setup 6 |
 | Album output | PDF through Qt printing facilities |
 | Localization | GNU gettext and Qt translations |
 
 ## Requirements
 
-- Python 3.8 or later.
-- PyQt6 for graphical interfaces.
-- `Pillow` for image batch processing in StampPhoto.
-- `olefile` for Feuille Album 4 conversion in AlbumConverter.
-- `openpyxl` for Excel mancolist generation in StampCatalogue.
-- `pyodbc` and a compatible Microsoft Access ODBC driver for Microsoft Access database support.
+- Python 3.9 or later (64-bit).
+- The packages listed in `requirements.txt`: PyQt6, Pillow, openpyxl, pyspellchecker, olefile, pandas, deep-translator.
+- Optional: `pyodbc` and a compatible Microsoft Access ODBC driver for Microsoft Access database support.
 
 SQLite support is provided by Python's standard library and does not require a separate database server.
 
 ## Installation
+
+### Windows installer (recommended for users)
+
+Run `StampOffice-Setup-<version>.exe`:
+
+- installation for the current user (no administrator rights) or for all users (`C:\Program Files`);
+- Start menu shortcuts for the five programs, optional desktop icon, optional association of `.sta` albums with StampAlbum;
+- updates replace the programs but never the catalogues (`Databases`), the photos (`Photos`) or the settings; uninstalling keeps them too.
+
+The installer is built from the sources with `packaging\build.bat` (PyInstaller + Inno Setup); see `packaging/Construire.md`.
+The five executables share one folder and one copy of Python and Qt (`_internal`).
+
+### From the sources
 
 ### 1. Clone the repository
 
@@ -145,14 +171,10 @@ cd StampOfficeProject
 ### 2. Install the Python dependencies
 
 ```bash
-python -m pip install PyQt6 Pillow olefile openpyxl
+python -m pip install -r requirements.txt
 ```
 
-For Microsoft Access database support, install `pyodbc`:
-
-```bash
-python -m pip install pyodbc
-```
+`requirements.txt` also installs `pyodbc` on Windows, for Microsoft Access database support.
 
 On Windows, a compatible Microsoft Access Database Engine ODBC driver must also be installed. Its availability depends on the operating system and driver architecture.
 
@@ -214,7 +236,9 @@ The suite uses a master database and country-specific catalogue databases.
 
 ### Master database
 
-The master database provides shared reference information, including stamp mount sizes and other global catalogue settings.
+The master database (`Databases/master.db`) provides shared reference information, in particular the stamp mount boxes
+(table `StampBox`: name, width, height in mm). The mount boxes are managed in StampDatabase, menu
+*Utilities > Mount boxes (pochettes)…*; `master.db` is created there if it does not exist.
 
 ### Country databases
 
@@ -234,6 +258,22 @@ The exact schema depends on the database format and the catalogue data available
 StampCatalogue maintains collection-specific information separately from the reference catalogues. This includes ownership status, condition, quantities, purchase prices, and notes.
 
 This separation allows catalogue records to be reused across multiple personal collections.
+The collections (`collections.db`) are stored in the user folder (`%LOCALAPPDATA%\StampCatalogue` on Windows),
+with an automatic daily backup (last 10 kept in `backups`). A file left in `Databases/` by an earlier version is
+moved there automatically, and converted to the current format (stamps linked to their record key).
+
+### Settings and user files
+
+All the applications use the same settings format (`[General]` section, keys such as `language` = fr|en and
+`db_type` = sqlite|access). Each settings file is kept next to the programs, or in the user folder when the
+program folder is write-protected. The user folder of each application (`%LOCALAPPDATA%\<application>`)
+also holds the error log (`error.log`) and, for StampAlbum, the automatic recovery copies (`autosave`).
+
+### Stamp photos
+
+The photo of a stamp is found in `Photos/<country>/` by its file name, built from the catalogue number with the
+same rule in every application (`PhotoNames.py`), for example `T01-000-12.jpg` or `T01-030-12-a.jpg`
+(airmail stamp 12, sub-number a).
 
 ## Typical workflows
 
@@ -244,7 +284,7 @@ This separation allows catalogue records to be reused across multiple personal c
 3. Select stamps from the available catalogue.
 4. Arrange and align stamps on the page.
 5. Add titles, captions, images, and decorative elements.
-6. Save the album and export the pages to PDF.
+6. Save the album (Ctrl+S) and export the pages to PDF.
 
 ### Preparing pictures
 
@@ -266,7 +306,7 @@ This separation allows catalogue records to be reused across multiple personal c
 1. Launch StampDatabase.
 2. Open the appropriate country database.
 3. Review or edit catalogue records.
-4. Import or export CSV data as required.
+4. Import or export CSV or Excel data as required (existing records are updated, not duplicated).
 5. Save the changes and verify the catalogue in the other applications.
 
 Always back up catalogue databases before performing bulk imports or significant record changes.
@@ -275,7 +315,9 @@ Always back up catalogue databases before performing bulk imports or significant
 
 The applications include localization support for English and French.
 
-Translations are managed through gettext catalogs and application-specific language modules. Localized help content is also supported.
+Translations are managed through gettext catalogs and application-specific language modules. The language
+can be changed in each application's settings and is applied immediately. The user manuals (PDF, in `Help/`)
+exist in both languages; their chapter "What's new in version 2026.12" describes the latest changes.
 
 ## Related project
 

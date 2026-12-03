@@ -15,6 +15,7 @@ from SAAboutDlg import AboutDlg
 from PyQt6.QtCore import Qt
 from PyQt6 import QtCore, QtGui
 from PyQt6.QtWidgets import (
+    QCheckBox,
     QGridLayout, QMessageBox, QFileDialog, QComboBox,
     QLabel, QMainWindow, QMenu,
     QToolBar, QGraphicsTextItem, QPushButton,
@@ -1061,12 +1062,17 @@ class Window(QMainWindow):
             scene.deleteLater()
 
     def deleteAlbum(self):
-        """Delete the entire album and reset state."""
+        """
+        Delete the whole album: all the pages are removed and an empty album is
+        started. When the album is saved on disk, its file can also be moved to the
+        recycle bin (option, unchecked by default: the file can be recovered).
+        """
         qm = QMessageBox(self)
         qm.setIcon(QMessageBox.Icon.Question)
         qm.setWindowTitle(_('Delete album'))
         qm.setText(_("Are you sure you want to delete the entire album?"))
         qm.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        qm.setDefaultButton(QMessageBox.StandardButton.No)
 
         # Translate buttons
         yes_btn = qm.button(QMessageBox.StandardButton.Yes)
@@ -1076,6 +1082,38 @@ class Window(QMainWindow):
         no_btn = qm.button(QMessageBox.StandardButton.No)
         if no_btn:
             no_btn.setText(_("&No"))
+
+        album_file = Path(self.currentAlbumName) if self.currentAlbumName else None
+        trash_box = None
+        if album_file is not None and album_file.is_file():
+            trash_box = QCheckBox(_("Also move the file '{name}' to the recycle bin").format(name=album_file.name))
+            qm.setCheckBox(trash_box)
+
+        if qm.exec() != QMessageBox.StandardButton.Yes:
+            return
+
+        if trash_box is not None and trash_box.isChecked():
+            # QFile.moveToTrash: recycle bin of Windows / trash of macOS and Linux
+            result = QtCore.QFile.moveToTrash(str(album_file))
+            moved = result[0] if isinstance(result, tuple) else bool(result)   # PyQt6: (ok, path)
+            if not moved:
+                QMessageBox.warning(self, _("Delete album"),
+                                    _("The file could not be moved to the recycle bin:") + f"\n{album_file}")
+                return
+            remove_recent_album(str(album_file))
+
+        # Empty album: no file name, nothing to save
+        remove_autosave(self.currentAlbumName)
+        self.deleteAllPages()
+        self.newPage("portrait", True)
+        self.currentAlbumName = ""
+        self._restored_unsaved = False
+        for x in range(self.tabs.count()):
+            scene = self.tabs.widget(x).view.scene()
+            scene.undoStack.clear()
+        self.updateStatusFile("")
+        self.update_window_title()
+        self.renameTabs()
 
 
     def newFile(self):
@@ -2040,19 +2078,39 @@ class Window(QMainWindow):
         if not scenes:
             return
 
-        # Prompt for save path if album has no filename
-        pdf_name = str(Path(self.currentAlbumName).with_suffix(".pdf")) if self.currentAlbumName else ""
+        # Default name next to the album; the user confirms or changes it
+        default_name = str(Path(self.currentAlbumName).with_suffix(".pdf")) if self.currentAlbumName else "album.pdf"
+        options = QFileDialog.Option.DontUseNativeDialog
+        pdf_name, _filter = QFileDialog.getSaveFileName(self, _("Save album as PDF"), default_name,
+                                                        "(*.pdf)", options=options)
         if not pdf_name:
-            options = QFileDialog.Option.DontUseNativeDialog
-            pdf_name, _filter = QFileDialog.getSaveFileName(self, _("Save album as PDF"), "album.pdf",
-                                                            "(*.pdf)", options=options)
-            if not pdf_name:
-                return
+            return
+        if not pdf_name.lower().endswith(".pdf"):
+            pdf_name += ".pdf"
+        # (the file dialog has already asked before replacing an existing file)
 
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
         printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
         printer.setOutputFileName(pdf_name)
-        self._renderScenes(printer, scenes)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            self._renderScenes(printer, scenes)
+        finally:
+            QApplication.restoreOverrideCursor()
+
+        if not Path(pdf_name).is_file():
+            QMessageBox.critical(self, _("Save album as PDF"),
+                                 _("The PDF file could not be written:") + f"\n{pdf_name}")
+            return
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Information)
+        box.setWindowTitle(_("Save album as PDF"))
+        box.setText(_("{n} page(s) saved in the PDF file:").format(n=len(scenes)) + f"\n{pdf_name}")
+        open_btn = box.addButton(_("Open the PDF"), QMessageBox.ButtonRole.ActionRole)
+        box.addButton(QMessageBox.StandardButton.Close)
+        box.exec()
+        if box.clickedButton() is open_btn:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(pdf_name))
 
     def printPreviewAllPages(self):
         """Open print preview dialog for all pages."""
@@ -2133,6 +2191,8 @@ class Window(QMainWindow):
         mime = QtCore.QMimeData()
         mime.setData(CLIPBOARD_MIME_TYPE, QtCore.QByteArray(ET.tostring(root)))
         QApplication.clipboard().setMimeData(mime)
+        # Successive pastes of this copy: 1st one offset by one step, then 2, 3...
+        self._paste_state = {"data": None, "scene": None, "count": 0, "first_step": 1}
         return True
 
     def cut(self):
@@ -2140,6 +2200,8 @@ class Window(QMainWindow):
         scene = self.getCurrentPageScene()
         if scene and self.copy():
             scene.removeItems()
+            # After a cut, the first paste on the same page goes back to the same place
+            self._paste_state["first_step"] = 0
 
     def paste(self):
         """Paste the items of the clipboard on the current page (one Ctrl+Z undoes it)."""
@@ -2147,10 +2209,23 @@ class Window(QMainWindow):
         mime = QApplication.clipboard().mimeData()
         if not scene or mime is None or not mime.hasFormat(CLIPBOARD_MIME_TYPE):
             return
+        data = bytes(mime.data(CLIPBOARD_MIME_TYPE))
         try:
-            root = ET.fromstring(bytes(mime.data(CLIPBOARD_MIME_TYPE)))
+            root = ET.fromstring(data)
         except ET.ParseError:
             return
+
+        # Each new paste of the same content on the same page is offset one step
+        # further, so that the copies do not pile up on top of each other
+        state = getattr(self, "_paste_state", None) or {"first_step": 1}
+        if state.get("data") == data and state.get("scene") is scene:
+            state["count"] += 1
+        else:
+            same_page_cut = state.get("data") is None and state.get("first_step") == 0
+            state.update(data=data, scene=scene,
+                         count=state.get("first_step", 1) if same_page_cut else 1)
+        self._paste_state = state
+        offset = PASTE_OFFSET * state["count"]
         page_elem = root.find("page")
         if page_elem is None:
             return
@@ -2164,7 +2239,7 @@ class Window(QMainWindow):
         scene.undoStack.beginMacro(_("Paste"))
         for item in items:
             staging.removeItem(item)
-            item.moveBy(PASTE_OFFSET, PASTE_OFFSET)
+            item.moveBy(offset, offset)
             scene.addItemWithUndo(item, _("Paste"))
             item.setSelected(True)
         scene.undoStack.endMacro()
@@ -2205,9 +2280,9 @@ class Window(QMainWindow):
         docs_dir = self._get_resource_dir("Help")
 
         if lang == "fr":
-            help_file = docs_dir / "StampAlbum Manuel utilisateur 18-10-2026.pdf"
+            help_file = docs_dir / "StampAlbum Manuel utilisateur.pdf"
         else:
-            help_file = docs_dir / "Stamp Album user Manual 18-10-2026.pdf"
+            help_file = docs_dir / "Stamp Album User Manual.pdf"
 
         if not help_file.is_file():
             QMessageBox.warning(self, _("Help"), _("Help file not found:") + f"\n{help_file}")

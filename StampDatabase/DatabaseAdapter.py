@@ -13,16 +13,9 @@ try:
 except ImportError:
     HAS_PYODBC = False
 
-import gettext
-from SDAppPaths import get_locale_dir
-from SDAppLanguage import get_language
+from SDAppLanguage import translator
 
-gettext.find("DatabaseAdapter")
-translate = gettext.translation(
-    'DatabaseAdapter', localedir=str(get_locale_dir()), languages=[get_language()], fallback=True
-)
-translate.install()
-_ = translate.gettext
+_ = translator('DatabaseAdapter')   # follows live language changes
 
 
 def test_ms_access_support() -> bool:

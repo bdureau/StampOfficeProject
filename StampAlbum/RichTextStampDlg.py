@@ -272,6 +272,13 @@ class RichTextStampDlg(QDialog):
         if self.is_edit:
             self._load_existing_stamp()
 
+
+    def done(self, result):
+        """Close the database connections with the dialog (OK, Cancel, Esc, close box)."""
+        if getattr(self, "db", None) is not None:
+            self.db.close()
+        super().done(result)
+
     def _get_app_dir(self) -> Path:
         """
                 Determine the root application directory.

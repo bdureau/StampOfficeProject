@@ -32,7 +32,8 @@ Originally created in VBA (Excel) in the early 2000s, the suite has been moderni
   * **Rulers & Guide Lines:** Interactive millimeter rulers with draggable custom cyan guide lines.
   * **Auto-Arrange Stamps:** Automatic layout algorithm to space out and arrange stamps neatly on the current page.
   * **Alignment & Spacing:** Align Left/Right/Top/Bottom, Horizontally/Vertically center on page, and uniform distribution tools.
-  * **Undo/Redo & History:** Full `QUndoStack` support (`Ctrl+Z` / `Ctrl+Y`) with dirty state tracking (visual `*` indicator on unsaved page tabs).
+  * **Undo/Redo & History:** Full `QUndoStack` support (`Ctrl+Z` / `Ctrl+Y`), text changes and pastes included, with dirty state tracking (visual `*` indicator); page changes (added, deleted, reordered pages, page setup, album information) are tracked too.
+  * **Copy / Cut / Paste:** every kind of object (stamps, rich text stamps, pictures, texts, rich texts) with its formatting, on any page; successive pastes are offset, a paste after a cut goes back to the same place.
   * **Page Thumbnails Organizer:** Visual thumbnail preview window (`ThumbnailsDlg`) to quickly drag, reorder, or organize album pages.
 
 * **Page Decorators & Customization:**
@@ -44,7 +45,14 @@ Originally created in VBA (Excel) in the early 2000s, the suite has been moderni
 
 * **Exporting & Printing:**
   * High-resolution print previews (`QPrintPreviewDialog`).
-  * High-quality PDF export for single pages or complete multi-page albums.
+  * High-quality PDF export for single pages or complete multi-page albums (the file name is asked, a message confirms the export and offers to open the PDF).
+
+* **Safe Album Files:**
+  * Save (`Ctrl+S`) and Save As (`Ctrl+Shift+S`); safe writing (a failed save never damages the existing album) and `<album>.sta.bak` backup of the previous version.
+  * Automatic recovery copy (interval set in Configuration), offered back after an abnormal shutdown.
+  * Recent albums menu; command-line / double-click opening of a `.sta` file.
+  * Font, alignment and stacking order of the objects are saved (optional elements: files stay readable by earlier versions); damaged files are loaded as far as possible instead of stopping the program.
+  * Unexpected errors show a message, write `error.log` and a recovery copy, and the program keeps running (`ErrorHandler.py`).
 
 ---
 
@@ -52,8 +60,8 @@ Originally created in VBA (Excel) in the early 2000s, the suite has been moderni
 
 ## 🌐 Multi-Language Support
 
-* Fully localized user interfaces in **English** and **French** powered by standard `gettext` catalogs and `AppLanguage`.
-* Localized HTML help dialogs.
+* Fully localized user interfaces in **English** and **French** powered by standard `gettext` catalogs and `AppLanguage`; the language chosen in Configuration is applied without restarting.
+* User manuals in PDF, in both languages (`Help/`).
 
 ---
 
@@ -61,14 +69,14 @@ Originally created in VBA (Excel) in the early 2000s, the suite has been moderni
 
 ### Prerequisites
 
-Ensure you have Python 3.8 or higher installed on your system.
+Ensure you have Python 3.9 or higher installed on your system (or use the Windows installer of the StampOffice suite).
 
 ### Dependencies
 
 Install the required Python packages using `pip`:
 
 ```bash
-pip install PyQt6 pyodbc
+pip install -r ../requirements.txt
 ```
 
 > **Note on Databases:**  
@@ -84,7 +92,7 @@ pip install PyQt6 pyodbc
 Launch the main application from the command line:
 
 ```bash
-python StampAlbum.py
+python StampAlbum.py [album.sta]
 ```
 
 ### Basic Workflow
@@ -93,7 +101,8 @@ python StampAlbum.py
 2. **Add Stamps:** Use `Stamp` -> `New Stamp` to query the database by Country, Type, and Year. Place the generated stamp group onto the page.
 3. **Add Titles & Labels:** Use `Objects` -> `New text` or `New Rich Text` to add descriptions, commentary, or section headers.
 4. **Align & Layout:** Select multiple items and use the **Align** toolbar to space them evenly or snap them to boundaries.
-5. **Export to PDF:** Use `File` -> `Print all pages...` or `Print current to PDF...` to create printable PDF documents.
+5. **Save:** Use `File` -> `Save` (`Ctrl+S`); recent albums are listed in `File` -> `Recent albums`.
+6. **Export to PDF:** Use `File` -> `Print all pages...` or `Print current to PDF...` to create printable PDF documents.
 
 ---
 
@@ -108,14 +117,18 @@ python StampAlbum.py
 ├── locale/                 # Translation catalogs (gettext fr/en)
 ├── AboutDlg.py             # About dialog component
 ├── ConfigDlg.py            # Configuration options dialog
+├── ConfigFile.py           # Shared settings format (identical in every application)
 ├── Databases.py            # Database connector (SQLite / Access)
 ├── EditStampDlg.py         # Stamp modification dialog
+├── ErrorHandler.py         # Global handler for unexpected errors (shared)
 ├── GraphicsView.py         # Custom QGraphicsView with clipboard/scaling logic
-├── HelpDlg.py              # Localized help viewer
-├── main.py                 # Application entry point
+├── StampAlbum.py           # Application entry point
+├── AlbumConverter.py       # Batch album converter
+├── AlbumFiles.py           # Safe saving, .bak, autosave and recent albums
 ├── MainWindow.py           # Main Window container and action management
 ├── Page.py                 # Core QGraphicsScene page model
 ├── PageBorder.py           # Decorative border rendering engine
+├── PhotoNames.py           # Stamp picture file names (shared)
 ├── ResizablePixmapItem.py  # Image item with resize handles
 ├── Stamp.py                # Stamp graphic group builder
 ├── StampDlg.py             # Catalogue stamp selection dialog
@@ -129,7 +142,8 @@ python StampAlbum.py
 ## 📖 Documentation
 
 For detailed instructions, refer to the full user manual in the repository:
-* [Stamp Album User Manual (PDF)](../Help/StampAlbum%20Manuel%20utilisateur%2003-11-2024.pdf)
+* [Manuel utilisateur de Stamp Album (PDF)](../Help/StampAlbum%20Manuel%20utilisateur.pdf)
+* [Stamp Album User Manual (PDF)](../Help/Stamp%20Album%20User%20Manual.pdf)
 
 ---
 

@@ -50,6 +50,13 @@ class EditStampDlg(QDialog):
         self.setWindowTitle(_("Edit stamp"))
         self.createDlg(stampObj)
 
+
+    def done(self, result):
+        """Close the database connections with the dialog (OK, Cancel, Esc, close box)."""
+        if getattr(self, "db", None) is not None:
+            self.db.close()
+        super().done(result)
+
     def createDlg(self, stampObj):
         self.eTitle = QPlainTextEdit()
         self.eTitle.setPlainText(stampObj['stampDesc_text'])

@@ -522,3 +522,12 @@ msgstr "Ligne {n} : un nom et des dimensions supérieures à 0 sont nécessaires
 
 msgid "The name '{name}' is used twice."
 msgstr "Le nom « {name} » est utilisé deux fois."
+
+msgid "The country name cannot end with a dot or a space."
+msgstr "Le nom du pays ne peut pas se terminer par un point ou une espace."
+
+msgid "The country name cannot contain these characters: {chars}"
+msgstr "Le nom du pays ne peut pas contenir ces caractères : {chars}"
+
+msgid "'{name}' is reserved and cannot be used as a country name."
+msgstr "« {name} » est réservé et ne peut pas servir de nom de pays."
