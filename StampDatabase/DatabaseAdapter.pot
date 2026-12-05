@@ -19,3 +19,21 @@ msgstr ""
 msgid "All"
 msgstr ""
 
+
+msgid "more than {size} characters"
+msgstr ""
+
+msgid "a whole number"
+msgstr ""
+
+msgid "a number"
+msgstr ""
+
+msgid "yes / no"
+msgstr ""
+
+msgid "{expected} expected"
+msgstr ""
+
+msgid "value required"
+msgstr ""

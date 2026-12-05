@@ -591,3 +591,57 @@ msgstr "Outils"
 
 msgid "Help"
 msgstr "Aide"
+
+msgid "Sub N°"
+msgstr "Sous-n°"
+
+msgid "The Access database has no Stamp_List table."
+msgstr "La base Access ne contient pas de table Stamp_List."
+
+msgid "{count} stamp record(s)."
+msgstr "{count} fiche(s) de timbre."
+
+msgid "Sequence"
+msgstr "Séquence"
+
+msgid "Country"
+msgstr "Pays"
+
+msgid "Serie"
+msgstr "Série"
+
+msgid "Paste"
+msgstr "Coller"
+
+msgid "&Paste Rows"
+msgstr "&Coller des lignes"
+
+msgid "Row *: type a value or paste rows copied in Excel or Access (Ctrl+V) to add records."
+msgstr "Ligne * : saisissez une valeur ou collez des lignes copiées dans Excel ou Access (Ctrl+V) pour ajouter des fiches."
+
+msgid "To add the copied rows, select the row * at the end of the table, then paste."
+msgstr "Pour ajouter les lignes copiées, sélectionnez la ligne * à la fin du tableau, puis collez."
+
+msgid "The clipboard holds no cells to paste."
+msgstr "Le presse-papiers ne contient aucune cellule à coller."
+
+msgid "{count} record(s) added (Ctrl+Z to cancel)."
+msgstr "{count} fiche(s) ajoutée(s) (Ctrl+Z pour annuler)."
+
+msgid "{count} cell(s) outside the table columns ignored."
+msgstr "{count} cellule(s) hors des colonnes du tableau ignorée(s)."
+
+msgid "Row {row}, column {column}: '{value}' ({reason})"
+msgstr "Ligne {row}, colonne {column} : « {value} » ({reason})"
+
+msgid "... and {count} other problem(s)."
+msgstr "... et {count} autre(s) problème(s)."
+
+msgid "Values refused by the database"
+msgstr "Valeurs refusées par la base"
+
+msgid "Nothing was written. Correct these values and try again:"
+msgstr "Rien n'a été enregistré. Corrigez ces valeurs et recommencez :"
+
+msgid "&Delete Selected Records"
+msgstr "&Supprimer les fiches sélectionnées"

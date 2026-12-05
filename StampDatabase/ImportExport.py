@@ -15,11 +15,10 @@ from SDAppLanguage import translator
 
 _ = translator('ImportExport')   # follows live language changes
 
-HEADERS = [
-    "key", "nbr", "year", "type", "valuecolor",
-    "stampDescription1", "stampDescription", "width",
-    "height", "sequence", "ascii_seq", "sub_nbr"
-]
+from DatabaseAdapter import FIELDS
+
+# Columns of the CSV/Excel files: every field of a record, country and Serie included
+HEADERS = list(FIELDS)
 
 
 class CsvDelimiterDialog(QDialog):
@@ -93,7 +92,7 @@ def _clean(value):
 FIELD_DEFAULTS = {
     "nbr": "0", "year": "", "type": "Poste", "valuecolor": "", "stampDescription1": "",
     "stampDescription": "", "width": "0", "height": "0", "sequence": "1000",
-    "ascii_seq": "1000", "sub_nbr": "",
+    "ascii_seq": "1000", "sub_nbr": "", "country": "", "Serie": "",
 }
 
 
@@ -107,6 +106,9 @@ def import_records(parent_window, rows, source_label: str):
     a single undoable step (Ctrl+Z) and marks the database as modified.
     """
     adapter = parent_window.db_adapter
+    # Values of the database itself for new records (its type spelling, its country)
+    defaults = dict(FIELD_DEFAULTS, type=adapter.most_common_value("type") or FIELD_DEFAULTS["type"],
+                    country=adapter.default_country())
     existing = {str(r[0]): r for r in adapter.get_stamps()}
     by_identity = {(_clean(r[1]), _clean(r[3]), _clean(r[11])): r for r in existing.values()}
 
@@ -120,7 +122,7 @@ def import_records(parent_window, rows, source_label: str):
         raw_key = _clean(row.get("key"))
         old = existing.get(raw_key) if raw_key else None
         if old is None and not raw_key and _clean(row.get("nbr")):
-            old = by_identity.get((_clean(row.get("nbr")), _clean(row.get("type", FIELD_DEFAULTS["type"])),
+            old = by_identity.get((_clean(row.get("nbr")), _clean(row.get("type", defaults["type"])),
                                    _clean(row.get("sub_nbr"))))
         if old is not None:
             # Existing record: columns absent from the file keep their current value
@@ -139,8 +141,10 @@ def import_records(parent_window, rows, source_label: str):
                 next_key += 1
             key = str(next_key)
         used_keys.add(key)
-        inserts.append(tuple([key] + [_clean(row[n]) if n in row and row[n] is not None
-                                      else FIELD_DEFAULTS[n] for n in HEADERS[1:]]))
+        # New record: sequence and ascii_seq computed from the number (Access GenerateSequence)
+        from ClipboardPaste import with_sequence
+        inserts.append(with_sequence([key] + [_clean(row[n]) if n in row and row[n] is not None
+                                              else defaults[n] for n in HEADERS[1:]]))
 
     if updates:
         box = QMessageBox(parent_window)
@@ -165,6 +169,10 @@ def import_records(parent_window, rows, source_label: str):
     if not inserts and not updates:
         QMessageBox.information(parent_window, _("Import"),
                                 _("Nothing to import: all the records are already in the database."))
+        return
+
+    # Values that the database would refuse (Access): nothing is imported
+    if not parent_window.records_are_valid(inserts + [new for _old, new in updates]):
         return
 
     from UndoCommands import ImportStampsCommand

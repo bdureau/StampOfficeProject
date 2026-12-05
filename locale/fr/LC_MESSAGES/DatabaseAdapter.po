@@ -17,3 +17,21 @@ msgstr ""
 #: DatabaseAdapter.py:197 DatabaseAdapter.py:201
 msgid "All"
 msgstr "Toutes"
+
+msgid "more than {size} characters"
+msgstr "plus de {size} caractères"
+
+msgid "a whole number"
+msgstr "un nombre entier"
+
+msgid "a number"
+msgstr "un nombre"
+
+msgid "yes / no"
+msgstr "oui / non"
+
+msgid "{expected} expected"
+msgstr "{expected} attendu"
+
+msgid "value required"
+msgstr "valeur obligatoire"

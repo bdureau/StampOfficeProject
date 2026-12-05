@@ -344,3 +344,57 @@ msgstr ""
 msgid "User manual file not found."
 msgstr ""
 
+
+msgid "Sub N°"
+msgstr ""
+
+msgid "The Access database has no Stamp_List table."
+msgstr ""
+
+msgid "{count} stamp record(s)."
+msgstr ""
+
+msgid "Sequence"
+msgstr ""
+
+msgid "Country"
+msgstr ""
+
+msgid "Serie"
+msgstr ""
+
+msgid "Paste"
+msgstr ""
+
+msgid "&Paste Rows"
+msgstr ""
+
+msgid "Row *: type a value or paste rows copied in Excel or Access (Ctrl+V) to add records."
+msgstr ""
+
+msgid "To add the copied rows, select the row * at the end of the table, then paste."
+msgstr ""
+
+msgid "The clipboard holds no cells to paste."
+msgstr ""
+
+msgid "{count} record(s) added (Ctrl+Z to cancel)."
+msgstr ""
+
+msgid "{count} cell(s) outside the table columns ignored."
+msgstr ""
+
+msgid "Row {row}, column {column}: '{value}' ({reason})"
+msgstr ""
+
+msgid "... and {count} other problem(s)."
+msgstr ""
+
+msgid "Values refused by the database"
+msgstr ""
+
+msgid "Nothing was written. Correct these values and try again:"
+msgstr ""
+
+msgid "&Delete Selected Records"
+msgstr ""

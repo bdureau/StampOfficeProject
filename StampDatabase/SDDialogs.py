@@ -27,6 +27,7 @@ class DatabaseInfoDialog(QDialog):
         form = QFormLayout()
 
         self.info_data, self.missing_cols = db_adapter.get_db_info()
+        self.updated_info = None   # set by OK
 
         form.addRow(_("Database Name:"), QLabel(f"<b>{country_name}</b>"))
         form.addRow(_("Database Type:"), QLabel(db_adapter.db_type.upper()))
@@ -87,8 +88,9 @@ class DatabaseInfoDialog(QDialog):
         layout.addWidget(buttons)
 
     def save_info(self):
-        """Save form modifications back to db_info table."""
-        updated_dict = {
+        """Keep the form values in self.updated_info; the main window records them
+        as an undoable change, saved with the other changes (File > Save)."""
+        self.updated_info = {
             "Author": self.fields["Author"].text().strip(),
             "Country": self.fields["Country"].text().strip(),
             "Description": self.fields["Description"].toPlainText().strip(),
@@ -96,7 +98,6 @@ class DatabaseInfoDialog(QDialog):
             "Catalogue": self.combo_catalogue.currentText().strip(),
             "Language": self.combo_language.currentData() or self.combo_language.currentText().strip()
         }
-        self.db_adapter.update_db_info(updated_dict)
         self.accept()
 
 

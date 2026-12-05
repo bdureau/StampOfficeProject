@@ -27,6 +27,8 @@ class AppConfigManager:
         self.language = "fr"
         self.db_type = "sqlite"
         self.last_country = ""
+        self.last_type = ""         # type chosen in the Type filter, kept between sessions
+        self.column_widths = []     # widths of the table columns, kept between sessions
         self.load_config()
 
     def load_config(self):
@@ -36,14 +38,27 @@ class AppConfigManager:
         self.language = general.get('language', 'fr')
         self.db_type = ConfigFile.normalize_db_type(general.get('db_type', 'sqlite'))
         self.last_country = general.get('last_country', '')
+        self.last_type = general.get('last_type', '')
+        self.column_widths = []
+        for part in general.get('column_widths', '').split(','):
+            try:
+                self.column_widths.append(int(part))
+            except ValueError:
+                self.column_widths = []
+                break
 
-    def save_config(self, language=None, db_type=None, last_country=None):
+    def save_config(self, language=None, db_type=None, last_country=None, column_widths=None,
+                    last_type=None):
         if language is not None:
             self.language = language
         if db_type is not None:
             self.db_type = db_type
         if last_country is not None:
             self.last_country = last_country
+        if column_widths is not None:
+            self.column_widths = [int(w) for w in column_widths]
+        if last_type is not None:
+            self.last_type = last_type
 
         if 'General' not in self.config:
             self.config['General'] = {}
@@ -51,6 +66,9 @@ class AppConfigManager:
         self.config['General']['language'] = self.language
         self.config['General']['db_type'] = self.db_type
         self.config['General']['last_country'] = self.last_country
+        self.config['General']['last_type'] = self.last_type
+        if self.column_widths:
+            self.config['General']['column_widths'] = ",".join(str(w) for w in self.column_widths)
 
         ConfigFile.write(self.config, self.config_path)
 

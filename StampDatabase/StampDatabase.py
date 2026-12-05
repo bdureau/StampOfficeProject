@@ -19,15 +19,20 @@ from PyQt6 import QtGui
 from PyQt6.QtCore import Qt, QUrl, QTimer
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QComboBox, QLabel, QTableWidget, QTableWidgetItem, QPushButton,
+    QComboBox, QLabel, QTableView, QAbstractItemView, QPushButton,
     QHeaderView, QLineEdit, QMessageBox, QFileDialog, QGroupBox,
     QFormLayout, QTextEdit, QSplitter, QDialog, QToolBar
 )
 from PyQt6.QtGui import QPixmap, QKeySequence, QDesktopServices, QUndoStack, QIcon, QAction, QActionGroup
 
 # Modules de support découpés
-from DatabaseAdapter import CountryDatabaseAdapter, test_ms_access_support
-from UndoCommands import UpdateStampCommand, AddStampCommand, DeleteStampsCommand
+from DatabaseAdapter import (CountryDatabaseAdapter, test_ms_access_support, copy_access_to_sqlite,
+                             STAMP_LIST_SQL, DB_INFO_SQL, FIELDS, F_KEY, F_NBR, F_YEAR, F_TYPE,
+                             F_VALCOLOR, F_DESC1, F_DESC, F_WIDTH, F_HEIGHT, F_SEQUENCE,
+                             F_ASCII_SEQ, F_SUB_NBR, F_COUNTRY, F_SERIE)
+from UndoCommands import UpdateStampCommand, AddStampCommand, DeleteStampsCommand, UpdateDbInfoCommand
+from StampTableModel import StampTableModel, StampFilterProxy, TYPE_COLUMN, RecordRole, COLUMN_FIELDS
+import ClipboardPaste
 from SDDialogs import DatabaseInfoDialog, CreateDatabaseDialog
 from Delegates import TypeDelegate
 from SDAboutDlg import SDAboutDlg
@@ -46,9 +51,12 @@ _ = translator('StampDatabase')   # follows live language changes
 class MainWindow(QMainWindow):
     """Main Window for StampDatabase administration tool."""
 
+    # Initial widths of the table columns (NBR ... Serie), adjustable with the mouse
+    COLUMN_WIDTHS = (70, 60, 75, 55, 140, 220, 220, 85, 85, 140, 90, 90)
+
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(_("StampDatabase - Stamp Catalogue Administrator"))
+        self.setWindowTitle(self._base_title())
         self.resize(1300, 850)
 
         self.base_dir = self._get_app_dir()
@@ -201,12 +209,14 @@ class MainWindow(QMainWindow):
         filter_layout.addWidget(QLabel(_("Type:")))
         self.combo_type = QComboBox()
         self.combo_type.setMinimumWidth(250)
-        self.combo_type.currentTextChanged.connect(self._refresh_table)
+        self.combo_type.currentTextChanged.connect(self._apply_filters)
+        # Chosen by the user (not by a refresh): remembered for the next start / country
+        self.combo_type.activated.connect(self._remember_type)
         filter_layout.addWidget(self.combo_type, stretch=3)
 
         filter_layout.addWidget(QLabel(_("Year:")))
         self.combo_year = QComboBox()
-        self.combo_year.currentTextChanged.connect(self._refresh_table)
+        self.combo_year.currentTextChanged.connect(self._apply_filters)
         filter_layout.addWidget(self.combo_year, stretch=1)
 
         filter_layout.addWidget(QLabel(_("Catalog N°:")))
@@ -214,7 +224,7 @@ class MainWindow(QMainWindow):
         self.edit_search_nbr.setPlaceholderText(_("e.g. 154..."))
         self.edit_search_nbr.setMaxLength(10)
         self.edit_search_nbr.setMaximumWidth(100)
-        self.edit_search_nbr.textChanged.connect(self._refresh_table)
+        self.edit_search_nbr.textChanged.connect(self._apply_filters)
         filter_layout.addWidget(self.edit_search_nbr, stretch=1)
 
         filter_box.setLayout(filter_layout)
@@ -223,21 +233,36 @@ class MainWindow(QMainWindow):
         # Main Splitter
         splitter = QSplitter(Qt.Orientation.Horizontal)
 
-        # Table
-        self.table = QTableWidget()
-        self.table.setItemDelegateForColumn(2, TypeDelegate(self.table, main_window=self))
-        self.table.setColumnCount(6)
-        self.table.setHorizontalHeaderLabels([
-            _("Yvert N°"), _("Year"), _("Type"),
-            _("Value / Color"), _("Description 1"), _("Description")
-        ])
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QTableWidget.SelectionMode.ExtendedSelection)
+        # Table: model (all the records of the country) + proxy (filters, sorting)
+        self.model = StampTableModel([
+            _("Yvert N°"), _("Sub N°"), _("Sequence"), _("Year"), _("Value / Color"),
+            _("Description 1"), _("Description"), _("Width (mm)"), _("Height (mm)"),
+            _("Country"), _("Type"), _("Serie")
+        ], self)
+        self.model.edit_handler = self._on_table_cell_edited
+        self.model.new_row_handler = self._on_new_row_typed
+        self.proxy = StampFilterProxy(self)
+        self.proxy.setSourceModel(self.model)
+        self.table = QTableView()
+        self.table.setModel(self.proxy)
+        self.table.setItemDelegateForColumn(TYPE_COLUMN, TypeDelegate(self.table, main_window=self))
+        # Every column can be widened or narrowed with the mouse
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        header.setStretchLastSection(True)
+        header.setMinimumSectionSize(30)
+        for column, width in enumerate(self._saved_column_widths()):
+            self.table.setColumnWidth(column, width)
+        self.table.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+        self.table.verticalHeader().setToolTip(_("Row *: type a value or paste rows copied in Excel or Access (Ctrl+V) to add records."))
+        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        # Catalogue order (sequence) until a column header is clicked
+        header.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
         self.table.setSortingEnabled(True)
-        self.table.itemSelectionChanged.connect(self._on_stamp_selected)
-        # Cells edited directly in the table are saved (undoable, like the form)
-        self.table.itemChanged.connect(self._on_table_item_changed)
+        self.table.selectionModel().currentRowChanged.connect(lambda *_args: self._on_stamp_selected())
         splitter.addWidget(self.table)
 
         # Right Panel
@@ -312,8 +337,20 @@ class MainWindow(QMainWindow):
 
         right_layout.addLayout(btn_layout)
         splitter.addWidget(right_panel)
-        splitter.setSizes([650, 450])
+        splitter.setSizes([900, 400])
         main_layout.addWidget(splitter)
+
+    def _saved_column_widths(self):
+        """Widths of the last session (StampDatabase.cfg), else the initial widths."""
+        saved = self.config_manager.column_widths
+        if len(saved) != len(self.COLUMN_WIDTHS):
+            return self.COLUMN_WIDTHS
+        return [max(30, width) for width in saved]
+
+    def _save_column_widths(self):
+        widths = [self.table.columnWidth(c) for c in range(self.model.columnCount())]
+        if widths and widths != self.config_manager.column_widths:
+            self.config_manager.save_config(column_widths=widths)
 
     def _icon(self, name: str) -> QIcon:
         """Icon of the StampOffice set (Images/icons)."""
@@ -358,9 +395,22 @@ class MainWindow(QMainWindow):
         self.undo_stack.canRedoChanged.connect(self.act_redo.setEnabled)
         self.act_select_all = self._action(_("Select &All"), "select_all", self.table.selectAll,
                                            QKeySequence.StandardKey.SelectAll)
+        # Ctrl+V on the row * of the table: rows copied in Excel or Access become new records.
+        # A text field that has the focus keeps its own Ctrl+V.
+        self.act_paste_rows = self._action(_("&Paste Rows"), "paste", self.paste_rows,
+                                           QKeySequence.StandardKey.Paste)
+        self.table.addAction(self.act_paste_rows)      # right-click menu of the table
+        # Del key in the table: delete the selected records (after confirmation).
+        # Table only: in a text field, Del keeps erasing characters.
+        self.act_delete_rows = self._action(_("&Delete Selected Records"), "trash",
+                                            self._on_delete_stamp_record, QKeySequence.StandardKey.Delete)
+        self.act_delete_rows.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
+        self.table.addAction(self.act_delete_rows)
         edit_menu.addAction(self.act_undo)
         edit_menu.addAction(self.act_redo)
         edit_menu.addSeparator()
+        edit_menu.addAction(self.act_paste_rows)
+        edit_menu.addAction(self.act_delete_rows)
         edit_menu.addAction(self.act_select_all)
 
         # Tools
@@ -448,61 +498,50 @@ class MainWindow(QMainWindow):
             if reply != QMessageBox.StandardButton.Yes:
                 return
 
+        # Pending changes first: the converted database is opened at the end
+        if not self._check_unsaved_changes():
+            return
+        # The database to replace may be the open one
+        replacing_open = (out_path.exists() and self.db_adapter is not None
+                          and self.current_db_type == "sqlite" and self.current_country == country_name)
+
+        access_conn = None
         try:
             conn_str = f"Driver={{Microsoft Access Driver (*.mdb, *.accdb)}};DBQ={access_path};"
             access_conn = pyodbc.connect(conn_str)
-            access_cur = access_conn.cursor()
-
-            sqlite_conn = sqlite3.connect(out_path)
-            sqlite_cur = sqlite_conn.cursor()
-
-            sqlite_cur.execute("""
-                CREATE TABLE IF NOT EXISTS Stamp_List (
-                    key TEXT PRIMARY KEY, nbr TEXT, year TEXT, type TEXT, valuecolor TEXT,
-                    stampDescription1 TEXT, stampDescription TEXT, width TEXT, height TEXT,
-                    sequence TEXT, ascii_seq TEXT, sub_nbr TEXT
-                )
-            """)
-
-            try:
-                access_cur.execute("SELECT key, nbr, year, type, valuecolor, stampDescription1, stampDescription, width, height, sequence, ascii_seq, sub_nbr FROM Stamp_List")
-                for row in access_cur.fetchall():
-                    sqlite_cur.execute("""
-                        INSERT OR REPLACE INTO Stamp_List VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """, tuple(str(val) if val is not None else "" for val in row))
-            except Exception as ex:
-                QMessageBox.warning(self, _("Table Import Notice"), f"{_('Could not fully replicate Stamp_List table:')}\n{str(ex)}")
-
-            sqlite_cur.execute("""
-                CREATE TABLE IF NOT EXISTS db_info (
-                    Author TEXT, Country TEXT, Description TEXT, Version TEXT, Catalogue TEXT, Language TEXT
-                )
-            """)
-
-            try:
-                access_cur.execute("SELECT Author, Country, Description, Version, Catalogue, Language FROM db_info")
-                for row in access_cur.fetchall():
-                    sqlite_cur.execute("""
-                        INSERT INTO db_info VALUES (?, ?, ?, ?, ?, ?)
-                    """, tuple(str(val) if val is not None else "" for val in row))
-            except Exception:
-                sqlite_cur.execute("""
-                    INSERT INTO db_info VALUES (?, ?, ?, ?, ?, ?)
-                """, ("Boris du Reau", country_name, f"{country_name} Stamp Catalogue", "1.0", "Yvert", "fr"))
-
-            sqlite_conn.commit()
-            access_conn.close()
-            sqlite_conn.close()
-
-            self.current_db_type = "sqlite"
-            self._load_country_list()
-            idx = self.combo_country.findText(country_name)
-            if idx != -1:
-                self.combo_country.setCurrentIndex(idx)
-
-            QMessageBox.information(self, _("Import Success"), _("MS Access database '{name}' successfully imported and converted to SQLite!").format(name=country_name))
+            if replacing_open:
+                # Windows cannot replace a file that is still open
+                self.db_adapter.close()
+                self.db_adapter = None
+                self.undo_stack.clear()
+            # Built under a temporary name: the existing file is kept if the copy fails
+            count = copy_access_to_sqlite(access_conn, out_path, country_name)
+        except LookupError:
+            QMessageBox.critical(self, _("Conversion Error"),
+                                 _("The Access database has no Stamp_List table."))
+            if replacing_open:
+                self._reopen_current_country()
+            return
         except Exception as e:
             QMessageBox.critical(self, _("Conversion Error"), f"{_('Error importing Access database:')}\n{str(e)}")
+            if replacing_open:
+                self._reopen_current_country()
+            return
+        finally:
+            if access_conn is not None:
+                access_conn.close()
+
+        self.current_db_type = "sqlite"
+        self.undo_stack.clear()
+        self._load_country_list(select=country_name)
+        QMessageBox.information(
+            self, _("Import Success"),
+            _("MS Access database '{name}' successfully imported and converted to SQLite!").format(name=country_name)
+            + "\n" + _("{count} stamp record(s).").format(count=count))
+
+    def _reopen_current_country(self):
+        """Open again the database closed for a replacement that failed."""
+        self._load_country_list(select=self.combo_country.currentText())
 
     # Characters refused by Windows in file names, and names used by the suite itself
     _FORBIDDEN_CHARS = '\\/:*?"<>|'
@@ -546,45 +585,42 @@ class MainWindow(QMainWindow):
 
             conn = sqlite3.connect(db_path)
             cur = conn.cursor()
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS Stamp_List (
-                    key TEXT PRIMARY KEY, nbr TEXT, year TEXT, type TEXT, valuecolor TEXT,
-                    stampDescription1 TEXT, stampDescription TEXT, width TEXT, height TEXT,
-                    sequence TEXT, ascii_seq TEXT, sub_nbr TEXT
-                )
-            """)
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS db_info (
-                    Author TEXT, Country TEXT, Description TEXT, Version TEXT, Catalogue TEXT, Language TEXT
-                )
-            """)
+            cur.execute(STAMP_LIST_SQL)   # same columns as the existing catalogues
+            cur.execute(DB_INFO_SQL)
             cur.execute("""
                 INSERT INTO db_info VALUES (?, ?, ?, ?, ?, ?)
             """, (data["author"], country, data["description"], "1.0", data["catalogue"], data["language"]))
             conn.commit()
             conn.close()
 
-            self._load_country_list()
-            idx = self.combo_country.findText(country)
-            if idx != -1:
-                self.combo_country.setCurrentIndex(idx)
+            self._load_country_list(select=country)
             QMessageBox.information(self, _("Success"), _("New SQLite database '{name}.db' created successfully.").format(name=country))
 
     def open_db_info(self):
         if not self.db_adapter:
             return
         dialog = DatabaseInfoDialog(self.db_adapter, self.current_country, self)
-        dialog.exec()
+        if dialog.exec() != QDialog.DialogCode.Accepted or not dialog.updated_info:
+            return
+        old = {k: str(v if v is not None else "") for k, v in dialog.info_data.items()}
+        new = {k: v for k, v in dialog.updated_info.items() if k not in dialog.missing_cols}
+        if any(old.get(k, "") != v for k, v in new.items()):
+            # Saved with the other changes (File > Save), and undoable
+            self.undo_stack.push(UpdateDbInfoCommand(self, new, _("Database Information")))
 
-    def _load_country_list(self):
+    def _load_country_list(self, select=None):
+        """Fill the country list and open a database: 'select', else the last one used."""
         self.combo_country.blockSignals(True)
         self.combo_country.clear()
         self.available_countries = self._detect_available_countries()
         self.combo_country.addItems(self.available_countries)
+        wanted = select or self.config_manager.last_country
+        index = self.combo_country.findText(wanted) if wanted else -1
+        self.combo_country.setCurrentIndex(max(index, 0))
         self.combo_country.blockSignals(False)
         self.act_create_db.setEnabled(self.current_db_type == "sqlite")
         if self.available_countries:
-            self._on_country_changed(0)
+            self._on_country_changed(self.combo_country.currentIndex())
 
     def _on_country_changed(self, index):
         if not self._check_unsaved_changes():
@@ -617,195 +653,303 @@ class MainWindow(QMainWindow):
         self.undo_stack.clear()
         self.is_dirty = False
 
-        self.combo_type.blockSignals(True)
-        self.combo_type.clear()
-        self.combo_type.addItem(_("All"))
-        self.combo_type.addItems(self.db_adapter.load_types())
-        self.combo_type.blockSignals(False)
+        # Opened again at the next start
+        if self.config_manager.last_country != country_name:
+            self.config_manager.save_config(last_country=country_name)
 
-        self.edit_type.blockSignals(True)
-        self.edit_type.clear()
-        if self.db_adapter:
-            self.edit_type.addItems(self.db_adapter.load_types())
-        self.edit_type.blockSignals(False)
+        for combo in (self.combo_type, self.combo_year):
+            combo.blockSignals(True)
+            combo.clear()
+            combo.blockSignals(False)
+        self.reload_filters_and_table()
+        self._restore_last_type()
+        self._update_dirty_state(True)
 
-        self.combo_year.blockSignals(True)
-        self.combo_year.clear()
-        self.combo_year.addItem(_("All"))
-        self.combo_year.addItems([str(y) for y in self.db_adapter.load_years()])
-        self.combo_year.blockSignals(False)
-
-        self._refresh_table()
-
+    # ------------------------------------------------------------------
+    # Table
+    # ------------------------------------------------------------------
     def _refresh_table(self):
+        """Read the records of the database again (opening, import, undo of a delete)."""
         if not self.db_adapter:
             return
+        current = self._current_record()
+        self.model.set_records(self.db_adapter.get_stamps())
+        self._apply_filters(keep_key=current[F_KEY] if current else None)
 
-        self.table.setSortingEnabled(False)
-        stamps = self.db_adapter.get_stamps(
-            stamp_type=self.combo_type.currentText(),
-            year=self.combo_year.currentText(),
-            search_nbr=self.edit_search_nbr.text().strip()
-        )
-
-        self.table.blockSignals(True)   # filling the table is not an edit
-        self.table.setRowCount(0)
-        for row_idx, stamp in enumerate(stamps):
-            key, nbr, year, stype, valcolor, desc1, desc, width, height, seq, ascii_seq, sub_nbr = stamp
-            self.table.insertRow(row_idx)
-            self.table.setItem(row_idx, 0, QTableWidgetItem(str(nbr or "")))
-            self.table.setItem(row_idx, 1, QTableWidgetItem(str(year or "")))
-
-            type_item = QTableWidgetItem(str(stype or ""))
-            type_item.setFlags(type_item.flags() | Qt.ItemFlag.ItemIsEditable)
-            self.table.setItem(row_idx, 2, type_item)
-
-            self.table.setItem(row_idx, 3, QTableWidgetItem(str(valcolor or "")))
-            self.table.setItem(row_idx, 4, QTableWidgetItem(str(desc1 or "")))
-            self.table.setItem(row_idx, 5, QTableWidgetItem(str(desc or "")))
-            self.table.item(row_idx, 0).setData(Qt.ItemDataRole.UserRole, stamp)
-
-        self.table.blockSignals(False)
-        self.table.setSortingEnabled(True)
-        if self.table.rowCount() > 0:
-            self.table.selectRow(0)
+    def _apply_filters(self, *_args, keep_key=None):
+        """Filters of the bar applied to the table (no database access)."""
+        if keep_key is None:
+            current = self._current_record()
+            keep_key = current[F_KEY] if current else None
+        self.proxy.set_filters(
+            stamp_type=self.combo_type.currentText() if self.combo_type.currentIndex() > 0 else None,
+            year=self.combo_year.currentText() if self.combo_year.currentIndex() > 0 else None,
+            nbr_text=self.edit_search_nbr.text())
+        if not (keep_key and self.select_stamp(keep_key)):
+            if self.proxy.rowCount() > 0:
+                self.table.selectRow(0)     # first record, or the row * if nothing is shown
             self._on_stamp_selected()
 
+    def _record_at(self, view_row: int):
+        """Record shown at a row of the table (after filters and sorting)."""
+        index = self.proxy.index(view_row, 0)
+        return index.data(RecordRole) if index.isValid() else None
+
+    def _current_record(self):
+        if not hasattr(self, "table"):
+            return None
+        index = self.table.currentIndex()
+        return self._record_at(index.row()) if index.isValid() else None
+
+    def _selected_records(self):
+        rows = sorted({index.row() for index in self.table.selectionModel().selectedRows()})
+        return [rec for rec in (self._record_at(r) for r in rows) if rec]
+
+    def select_stamp(self, key, show_hidden=False) -> bool:
+        """Select the record of a key; show_hidden clears the filters if they hide it."""
+        rows = self.model.rows_of_key(key)
+        if not rows:
+            return False
+        index = self.proxy.mapFromSource(self.model.index(rows[0], 0))
+        if not index.isValid():
+            if not show_hidden:
+                return False
+            for combo in (self.combo_type, self.combo_year):
+                combo.blockSignals(True)
+                combo.setCurrentIndex(0)
+                combo.blockSignals(False)
+            self.edit_search_nbr.blockSignals(True)
+            self.edit_search_nbr.clear()
+            self.edit_search_nbr.blockSignals(False)
+            self.proxy.set_filters()
+            index = self.proxy.mapFromSource(self.model.index(rows[0], 0))
+        self.table.selectRow(index.row())
+        self.table.scrollTo(index, QAbstractItemView.ScrollHint.EnsureVisible)
+        self._on_stamp_selected()
+        return True
+
+    def _clear_record_form(self):
+        for widget in (self.edit_nbr, self.edit_sub_nbr, self.edit_year, self.edit_valcolor,
+                       self.edit_desc1, self.edit_desc, self.edit_width, self.edit_height,
+                       self.edit_sequence, self.edit_ascii_seq):
+            widget.clear()
+        self.edit_type.setCurrentText("")
+        self.img_label.setText(_("No Photo Available"))
+
     def _on_stamp_selected(self):
-        selected_rows = self.table.selectedItems()
-        if not selected_rows:
+        stamp_data = self._current_record()
+        if not stamp_data:      # new row *, or no current row: empty form
+            self._clear_record_form()
             return
 
-        row = self.table.currentRow()
-        stamp_data = self.table.item(row, 0).data(Qt.ItemDataRole.UserRole)
-        key, nbr, year, stype, valcolor, desc1, desc, width, height, seq, ascii_seq, sub_nbr = stamp_data
+        self.edit_nbr.setText(stamp_data[F_NBR])
+        self.edit_sub_nbr.setText(stamp_data[F_SUB_NBR])
+        self.edit_year.setText(stamp_data[F_YEAR])
+        self.edit_type.setCurrentText(stamp_data[F_TYPE])
+        self.edit_valcolor.setText(stamp_data[F_VALCOLOR])
+        self.edit_desc1.setPlainText(stamp_data[F_DESC1])
+        self.edit_desc.setPlainText(stamp_data[F_DESC])
+        self.edit_width.setText(stamp_data[F_WIDTH])
+        self.edit_height.setText(stamp_data[F_HEIGHT])
+        self.edit_sequence.setText(stamp_data[F_SEQUENCE])
+        self.edit_ascii_seq.setText(stamp_data[F_ASCII_SEQ])
+        self._load_stamp_image(stamp_data[F_NBR], stamp_data[F_TYPE], stamp_data[F_SUB_NBR])
 
-        self.edit_nbr.setText(str(nbr or ""))
-        self.edit_sub_nbr.setText(str(sub_nbr or ""))
-        self.edit_year.setText(str(year or ""))
-        self.edit_type.setCurrentText(str(stype or ""))
-        self.edit_valcolor.setText(str(valcolor or ""))
-        self.edit_desc1.setPlainText(str(desc1 or ""))
-        self.edit_desc.setPlainText(str(desc or ""))
-        self.edit_width.setText(str(width or ""))
-        self.edit_height.setText(str(height or ""))
-        self.edit_sequence.setText(str(seq or ""))
-        self.edit_ascii_seq.setText(str(ascii_seq or ""))
-        self._load_stamp_image(nbr, stype, sub_nbr)
-
-    # Table column -> index in the stamp record tuple
-    TABLE_COLUMN_FIELDS = {0: 1, 1: 2, 2: 3, 3: 4, 4: 5, 5: 6}
-
-    def _on_table_item_changed(self, item):
+    def _on_table_cell_edited(self, old_data, field, new_value):
         """A cell was edited in the table: record the change like the form does."""
-        if not self.db_adapter or item is None:
-            return
-        field = self.TABLE_COLUMN_FIELDS.get(item.column())
-        key_item = self.table.item(item.row(), 0)
-        old_data = key_item.data(Qt.ItemDataRole.UserRole) if key_item is not None else None
-        if field is None or not old_data:
-            return
-        new_value = item.text().strip()
-        if str(old_data[field] or "") == new_value:
+        if not self.db_adapter:
             return
         new_data = list(old_data)
         new_data[field] = new_value
         new_data = tuple(new_data)
-        # Deferred: the table is rebuilt by the command, not inside its own signal
-        QTimer.singleShot(0, lambda: self.undo_stack.push(
-            UpdateStampCommand(self, old_data[0], old_data, new_data)))
+        # Deferred: the row is updated by the command, not inside the editor's commit
+        def update():
+            if self.records_are_valid([new_data]):
+                self.undo_stack.push(UpdateStampCommand(self, old_data[F_KEY], old_data, new_data))
+        QTimer.singleShot(0, update)
+
+    # ------------------------------------------------------------------
+    # New row * : typed value or rows pasted from Excel / Access
+    # ------------------------------------------------------------------
+    def _remember_type(self, index):
+        last_type = self.combo_type.itemText(index) if index > 0 else ""   # "" = All
+        if last_type != self.config_manager.last_type:
+            self.config_manager.save_config(last_type=last_type)
+
+    def _restore_last_type(self):
+        """Type filter of the last session, if this database has that type."""
+        index = self.combo_type.findText(self.config_manager.last_type) if self.config_manager.last_type else -1
+        if index > 0 and index != self.combo_type.currentIndex():
+            self.combo_type.blockSignals(True)
+            self.combo_type.setCurrentIndex(index)
+            self.combo_type.blockSignals(False)
+            self._apply_filters()
+
+    def _paste_defaults(self):
+        """Type and country of new rows that do not give them: the type of the
+        type filter if one is chosen (the rows stay visible), else the most used one."""
+        adapter = self.db_adapter
+        filter_type = self.combo_type.currentText() if self.combo_type.currentIndex() > 0 else ""
+        return {F_TYPE: filter_type or adapter.most_common_value("type") or "POSTE",
+                F_COUNTRY: adapter.default_country()}
+
+    def records_are_valid(self, records, first_row_number=1) -> bool:
+        """Check the records against the column types of the database before writing
+        anything (Access refuses e.g. an empty or text value in a Number field).
+        Shows the problems and returns False if there are some."""
+        lines = []
+        for number, record in enumerate(records, start=first_row_number):
+            for _field, column, value, reason in self.db_adapter.check_record(record):
+                lines.append(_("Row {row}, column {column}: '{value}' ({reason})").format(
+                    row=number, column=column, value=value, reason=reason))
+        if not lines:
+            return True
+        shown = lines[:15]
+        if len(lines) > 15:
+            shown.append(_("... and {count} other problem(s).").format(count=len(lines) - 15))
+        QMessageBox.warning(self, _("Values refused by the database"),
+                            _("Nothing was written. Correct these values and try again:") + "\n\n"
+                            + "\n".join(shown))
+        return False
+
+    def _on_new_row_typed(self, field, value):
+        """A value typed in a cell of the row *: a new record with this value."""
+        if not self.db_adapter:
+            return
+        record = ClipboardPaste.build_records(
+            [{field: value}], self.db_adapter.get_max_key() + 1, self._paste_defaults())[0]
+        # Deferred: the record is added by the command, not inside the editor's commit
+        def add():
+            if self.records_are_valid([record]):
+                self.undo_stack.push(AddStampCommand(self, record, _("Add Stamp Record")))
+        QTimer.singleShot(0, add)
+
+    def _paste_known_names(self):
+        """Names recognised in a header line: field names and table headers."""
+        names = {}
+        for column, field in enumerate(COLUMN_FIELDS):
+            label = str(self.model.headerData(column, Qt.Orientation.Horizontal) or "").strip().lower()
+            if label:
+                names[label] = field
+        for field, name in enumerate(FIELDS):
+            names[name.lower()] = field
+        names["key"] = F_KEY
+        return names
+
+    def paste_rows(self):
+        """Ctrl+V on the row * : the copied rows become new records (one undo step)."""
+        if not self.db_adapter or not self.table.hasFocus():
+            return
+        index = self.table.currentIndex()
+        source = self.proxy.mapToSource(index) if index.isValid() else index
+        if not source.isValid() or not self.model.is_new_row(source.row()):
+            self.statusBar().showMessage(
+                _("To add the copied rows, select the row * at the end of the table, then paste."), 8000)
+            return
+
+        rows = ClipboardPaste.parse_clipboard_text(QApplication.clipboard().text())
+        values, ignored = ClipboardPaste.rows_to_field_values(
+            rows, COLUMN_FIELDS, index.column(), self._paste_known_names())
+        if not values:
+            self.statusBar().showMessage(_("The clipboard holds no cells to paste."), 8000)
+            return
+
+        records = ClipboardPaste.build_records(
+            values, self.db_adapter.get_max_key() + 1, self._paste_defaults())
+        if not self.records_are_valid(records):
+            return
+        from UndoCommands import ImportStampsCommand
+        self.undo_stack.push(ImportStampsCommand(self, records, [], _("Paste")))
+        self.select_stamp(records[0][F_KEY], show_hidden=True)
+        message = _("{count} record(s) added (Ctrl+Z to cancel).").format(count=len(records))
+        if ignored:
+            message += " " + _("{count} cell(s) outside the table columns ignored.").format(count=ignored)
+        self.statusBar().showMessage(message, 10000)
+
+    def refresh_filter_lists(self):
+        """Type and year lists after a change (a new type or year may appear or disappear).
+        The table itself is not read again."""
+        if not self.db_adapter:
+            return
+        current_type, current_year = self.combo_type.currentText(), self.combo_year.currentText()
+        type_all, year_all = self.combo_type.currentIndex() <= 0, self.combo_year.currentIndex() <= 0
+        types = self.db_adapter.load_types()
+        for combo, values, text, is_all in ((self.combo_type, types, current_type, type_all),
+                                            (self.combo_year, self.db_adapter.load_years(), current_year, year_all)):
+            combo.blockSignals(True)
+            combo.clear()
+            combo.addItem(_("All"))
+            combo.addItems(values)
+            index = 0 if is_all else combo.findText(text)
+            combo.setCurrentIndex(max(index, 0))     # a value that no longer exists: "All"
+            combo.blockSignals(False)
+        self.edit_type.blockSignals(True)
+        current_edit_type = self.edit_type.currentText()
+        self.edit_type.clear()
+        self.edit_type.addItems(types)
+        self.edit_type.setCurrentText(current_edit_type)
+        self.edit_type.blockSignals(False)
+        self._apply_filters()
 
     def reload_filters_and_table(self):
         """Refresh the type/year filters (an import may add new ones) and the table."""
         if not self.db_adapter:
             return
-        current_type, current_year = self.combo_type.currentText(), self.combo_year.currentText()
-        for combo, values in ((self.combo_type, self.db_adapter.load_types()),
-                              (self.combo_year, [str(y) for y in self.db_adapter.load_years()])):
-            combo.blockSignals(True)
-            combo.clear()
-            combo.addItem(_("All"))
-            combo.addItems(values)
-            combo.blockSignals(False)
-        self.combo_type.setCurrentText(current_type)
-        self.combo_year.setCurrentText(current_year)
-        self.edit_type.blockSignals(True)
-        current_edit_type = self.edit_type.currentText()
-        self.edit_type.clear()
-        self.edit_type.addItems(self.db_adapter.load_types())
-        self.edit_type.setCurrentText(current_edit_type)
-        self.edit_type.blockSignals(False)
-        self._refresh_table()
+        current = self._current_record()
+        self.model.set_records(self.db_adapter.get_stamps())
+        self.refresh_filter_lists()
+        if current:
+            self.select_stamp(current[F_KEY])
 
     def _on_apply_record_edit(self):
-        selected_rows = self.table.selectedItems()
-        if not selected_rows or not self.db_adapter:
+        old_stamp_data = self._current_record()
+        if not old_stamp_data or not self.db_adapter:
             return
 
-        row = self.table.currentRow()
-        old_stamp_data = self.table.item(row, 0).data(Qt.ItemDataRole.UserRole)
-        stamp_key = old_stamp_data[0]
+        new_stamp_data = list(old_stamp_data)     # country, Serie... are kept
+        for field, value in ((F_NBR, self.edit_nbr.text()), (F_YEAR, self.edit_year.text()),
+                             (F_TYPE, self.edit_type.currentText()), (F_VALCOLOR, self.edit_valcolor.text()),
+                             (F_DESC1, self.edit_desc1.toPlainText()), (F_DESC, self.edit_desc.toPlainText()),
+                             (F_WIDTH, self.edit_width.text()), (F_HEIGHT, self.edit_height.text()),
+                             (F_SEQUENCE, self.edit_sequence.text()), (F_ASCII_SEQ, self.edit_ascii_seq.text()),
+                             (F_SUB_NBR, self.edit_sub_nbr.text())):
+            new_stamp_data[field] = value.strip()
+        new_stamp_data = tuple(new_stamp_data)
+        if new_stamp_data != old_stamp_data and self.records_are_valid([new_stamp_data]):
+            self.undo_stack.push(UpdateStampCommand(self, old_stamp_data[F_KEY], old_stamp_data, new_stamp_data))
 
-        new_stamp_data = (
-            stamp_key,
-            self.edit_nbr.text().strip(),
-            self.edit_year.text().strip(),
-            self.edit_type.currentText().strip(),
-            self.edit_valcolor.text().strip(),
-            self.edit_desc1.toPlainText().strip(),
-            self.edit_desc.toPlainText().strip(),
-            self.edit_width.text().strip(),
-            self.edit_height.text().strip(),
-            self.edit_sequence.text().strip(),
-            self.edit_ascii_seq.text().strip(),
-            self.edit_sub_nbr.text().strip()
-        )
-        cmd = UpdateStampCommand(self, stamp_key, old_stamp_data, new_stamp_data)
-        self.undo_stack.push(cmd)
+    def _new_record(self):
+        """New record: copy of the series of the selected stamp, with the next number;
+        its sequence is computed from the number (Access function GenerateSequence)."""
+        adapter = self.db_adapter
+        record = [""] * len(FIELDS)
+        record[F_KEY] = str(adapter.get_max_key() + 1)
+        base = self._current_record()
+        if base:
+            for field in (F_YEAR, F_TYPE, F_DESC1, F_WIDTH, F_HEIGHT, F_COUNTRY, F_SERIE):
+                record[field] = base[field]
+        else:
+            record[F_TYPE] = adapter.most_common_value("type") or "POSTE"
+            record[F_COUNTRY] = adapter.default_country()
+            record[F_DESC] = _("New Stamp Description")
+        # Next catalogue number of the same type
+        numbers = [int(rec[F_NBR]) for rec in self.model.records()
+                   if rec[F_TYPE] == record[F_TYPE] and rec[F_NBR].strip().isdigit()]
+        record[F_NBR] = str(max(numbers) + 1) if numbers else "1"
+        return ClipboardPaste.with_sequence(record)
 
     def _on_add_stamp_record(self):
         if not self.db_adapter:
             return
-
-        new_key = str(self.db_adapter.get_max_key() + 1)
-        new_stamp_data = (
-            new_key, "0", "2026", "Poste", "", "",
-            _("New Stamp Description"), "20", "25", "1000", "1000", ""
-        )
-
-        self.combo_type.blockSignals(True)
-        self.combo_year.blockSignals(True)
-        self.edit_search_nbr.blockSignals(True)
-        self.combo_type.setCurrentText(_("All"))
-        self.combo_year.setCurrentText(_("All"))
-        self.edit_search_nbr.clear()
-        self.combo_type.blockSignals(False)
-        self.combo_year.blockSignals(False)
-        self.edit_search_nbr.blockSignals(False)
-
-        cmd = AddStampCommand(self, new_stamp_data)
-        self.undo_stack.push(cmd)
+        record = self._new_record()
+        if self.records_are_valid([record]):
+            self.undo_stack.push(AddStampCommand(self, record))
 
     def _on_delete_stamp_record(self):
         if not self.db_adapter:
             return
 
-        selected_ranges = self.table.selectedRanges()
-        if not selected_ranges:
-            return
-
-        selected_rows = sorted(list(set(
-            row for r in selected_ranges for row in range(r.topRow(), r.bottomRow() + 1)
-        )))
-        if not selected_rows:
-            return
-
-        stamps_to_delete = []
-        for row in selected_rows:
-            stamp_data = self.table.item(row, 0).data(Qt.ItemDataRole.UserRole)
-            if stamp_data:
-                stamps_to_delete.append(stamp_data)
-
+        stamps_to_delete = self._selected_records()
         count = len(stamps_to_delete)
         if count == 0:
             return
@@ -817,25 +961,23 @@ class MainWindow(QMainWindow):
             self.undo_stack.push(cmd)
 
     def apply_stamp_data(self, key, stamp_data):
+        """Write a record (update or undo of an update): only its row is refreshed."""
         if not self.db_adapter:
             return
+        self.db_adapter.update_record(stamp_data)
+        self.model.update_record(stamp_data)
+        self.refresh_filter_lists()
+        self.select_stamp(key)   # keep the edited record selected (if the filters show it)
 
-        _, nbr, year, stype, valcolor, desc1, desc, width, height, seq, ascii_seq, sub_nbr = stamp_data
-        self.db_adapter.update_stamp(key, nbr, year, stype, valcolor, desc1, desc, width, height, seq, ascii_seq, sub_nbr)
-        self._refresh_table()
-        self._select_stamp_by_key_or_nbr(key, nbr)   # keep the edited record selected
-
-        current_val = self.edit_type.currentText()
-        self.edit_type.blockSignals(True)
-        self.edit_type.clear()
-        self.edit_type.addItems(self.db_adapter.load_types())
-        self.edit_type.setCurrentText(current_val)
-        self.edit_type.blockSignals(False)
+    @staticmethod
+    def _base_title():
+        return _("StampDatabase - Stamp Catalogue Administrator")
 
     def _update_dirty_state(self, is_clean):
         self.is_dirty = not is_clean
         prefix = "*" if self.is_dirty else ""
-        self.setWindowTitle(f"{prefix}StampDatabase - {self.current_country}")
+        country = f" - {self.current_country}" if self.current_country else ""
+        self.setWindowTitle(f"{prefix}{self._base_title()}{country}")
 
     def save_changes(self):
         if self.db_adapter and self.is_dirty:
@@ -888,22 +1030,6 @@ class MainWindow(QMainWindow):
                     return
         self.img_label.setText(_("No Photo Available"))
 
-    def _select_stamp_by_key_or_nbr(self, target_key: str, target_nbr: str):
-        if not self.table or self.table.rowCount() == 0:
-            return
-        # The record key first (unique), the number only as a fallback
-        for field, target in ((0, target_key), (1, target_nbr)):
-            for row in range(self.table.rowCount()):
-                item_nbr = self.table.item(row, 0)
-                if not item_nbr:
-                    continue
-                stamp_data = item_nbr.data(Qt.ItemDataRole.UserRole)
-                if stamp_data and str(stamp_data[field]) == str(target):
-                    self.table.selectRow(row)
-                    self.table.scrollToItem(item_nbr, QTableWidget.ScrollHint.EnsureVisible)
-                    self._on_stamp_selected()
-                    return
-
     def import_csv(self):
         ImportExport.import_csv(self)
 
@@ -931,10 +1057,10 @@ class MainWindow(QMainWindow):
         type_index, type_text = self.combo_type.currentIndex(), self.combo_type.currentText()
         year_index, year_text = self.combo_year.currentIndex(), self.combo_year.currentText()
         search_text = self.edit_search_nbr.text()
-        selected = None
-        row = self.table.currentRow()
-        if row >= 0 and self.table.item(row, 0) is not None:
-            selected = self.table.item(row, 0).data(Qt.ItemDataRole.UserRole)
+        selected = self._current_record()
+        records = self.model.records()     # the new table shows the same records
+        old_models = (self.model, self.proxy)
+        widths = [self.table.columnWidth(c) for c in range(self.model.columnCount())]
 
         self.menuBar().clear()
         for toolbar in self.findChildren(QToolBar):
@@ -946,6 +1072,10 @@ class MainWindow(QMainWindow):
         self._init_toolbar()
         if old_central is not None:
             old_central.deleteLater()
+        for old in old_models:
+            old.deleteLater()
+        for column, width in enumerate(widths):
+            self.table.setColumnWidth(column, width)
 
         self.combo_country.blockSignals(True)
         self.combo_country.addItems(self.available_countries)
@@ -955,7 +1085,8 @@ class MainWindow(QMainWindow):
         self.act_create_db.setEnabled(self.current_db_type == "sqlite")
 
         if self.db_adapter:
-            self.reload_filters_and_table()
+            self.model.set_records(records)
+            self.refresh_filter_lists()
             for combo, index, text in ((self.combo_type, type_index, type_text),
                                        (self.combo_year, year_index, year_text)):
                 combo.blockSignals(True)
@@ -967,9 +1098,7 @@ class MainWindow(QMainWindow):
             self.edit_search_nbr.blockSignals(True)
             self.edit_search_nbr.setText(search_text)
             self.edit_search_nbr.blockSignals(False)
-            self._refresh_table()
-            if selected:
-                self._select_stamp_by_key_or_nbr(selected[0], selected[1])
+            self._apply_filters(keep_key=selected[F_KEY] if selected else None)
         self._update_dirty_state(self.undo_stack.isClean())
 
     def open_config(self):
@@ -990,6 +1119,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event):
         if self._check_unsaved_changes():
+            self._save_column_widths()      # same widths at the next start
             if self.db_adapter:
                 self.db_adapter.close()
             event.accept()
