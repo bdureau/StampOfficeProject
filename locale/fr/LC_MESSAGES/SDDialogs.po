@@ -16,7 +16,7 @@ msgstr ""
 
 #: SDDialogs.py:29
 msgid "Database Information"
-msgstr "Information Base"
+msgstr "Informations sur la base"
 
 #: SDDialogs.py:37
 msgid "Database Name:"
@@ -24,27 +24,27 @@ msgstr "Nom de la base"
 
 #: SDDialogs.py:38
 msgid "Database Type:"
-msgstr "Type de Base:"
+msgstr "Type de base :"
 
 #: SDDialogs.py:43 SDDialogs.py:134
 msgid "Author:"
-msgstr "Auteur:"
+msgstr "Auteur :"
 
 #: SDDialogs.py:46
 msgid "Country:"
-msgstr "Pays:"
+msgstr "Pays :"
 
 #: SDDialogs.py:51 SDDialogs.py:135
 msgid "Description:"
-msgstr "Description:"
+msgstr "Description :"
 
 #: SDDialogs.py:54
 msgid "Version:"
-msgstr "Version:"
+msgstr "Version :"
 
 #: SDDialogs.py:60 SDDialogs.py:136
 msgid "Catalogue System:"
-msgstr "Système de Catalogue:"
+msgstr "Système de catalogue :"
 
 #: SDDialogs.py:63
 msgid "French"
@@ -56,7 +56,7 @@ msgstr "Anglais"
 
 #: SDDialogs.py:71 SDDialogs.py:137
 msgid "Data Language:"
-msgstr "Langue des données:"
+msgstr "Langue des données :"
 
 #: SDDialogs.py:76
 msgid "Column missing in database db_info table."
@@ -72,12 +72,12 @@ msgstr "Annuler"
 
 #: SDDialogs.py:114
 msgid "Create New Empty SQLite Database"
-msgstr "Créer une Base SQLite vide"
+msgstr "Créer une base SQLite vide"
 
 #: SDDialogs.py:121
 msgid "e.g. Monaco, Belgium..."
-msgstr "ex: Monaco, Belgique..."
+msgstr "ex. : Monaco, Belgique…"
 
 #: SDDialogs.py:133
 msgid "Country / DB Name:"
-msgstr "Pays / Nom Base:"
+msgstr "Pays / nom de la base :"

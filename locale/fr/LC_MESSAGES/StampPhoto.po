@@ -27,7 +27,7 @@ msgstr "Un visualiseur et convertisseur de timbres et photographies par lots con
 
 #: SPAbout.py:44
 msgid "Author: Boris du Reau"
-msgstr "Auteur : Boris du Reau"
+msgstr "Auteur : Boris du Reau"
 
 #: SPConfig.py:16
 msgid "Configuration"
@@ -47,27 +47,27 @@ msgstr "Français"
 
 #: SPConfig.py:30
 msgid "Language:"
-msgstr "Langue :"
+msgstr "Langue :"
 
 #: SPConfig.py:36
 msgid "JPEG Quality:"
-msgstr "Qualité JPEG :"
+msgstr "Qualité JPEG :"
 
 #: SPConfig.py:41
 msgid "Max Width Resolutions (px)"
-msgstr "Résolutions - Largeur max (px)"
+msgstr "Résolutions : largeur maximale (px)"
 
 #: SPConfig.py:46
 msgid "Low resolution:"
-msgstr "Basse résolution :"
+msgstr "Basse résolution :"
 
 #: SPConfig.py:51
 msgid "Medium resolution:"
-msgstr "Moyenne résolution :"
+msgstr "Moyenne résolution :"
 
 #: SPConfig.py:56
 msgid "High resolution:"
-msgstr "Haute résolution :"
+msgstr "Haute résolution :"
 
 #: StampPhoto.py:157
 msgid "StampPhoto - stampOffice Suite"
@@ -91,7 +91,7 @@ msgstr "&Langue"
 
 #: StampPhoto.py:164
 msgid "&Preferences..."
-msgstr "&Préférences..."
+msgstr "&Préférences…"
 
 #: StampPhoto.py:165
 msgid "&Help"
@@ -107,11 +107,11 @@ msgstr "À &propos"
 
 #: StampPhoto.py:170
 msgid "Select Source Folder..."
-msgstr "Dossier source..."
+msgstr "Dossier source…"
 
 #: StampPhoto.py:171
 msgid "Select Destination Folder..."
-msgstr "Dossier destination..."
+msgstr "Dossier destination…"
 
 #: StampPhoto.py:172
 msgid "◀ Previous"
@@ -123,7 +123,7 @@ msgstr "Suivant ▶"
 
 #: StampPhoto.py:174
 msgid "Resolution:"
-msgstr "Résolution :"
+msgstr "Résolution :"
 
 #: StampPhoto.py:175
 msgid "Convert Current"
@@ -159,7 +159,7 @@ msgstr "Sélectionner le dossier destination"
 
 #: StampPhoto.py:204
 msgid "Destination:"
-msgstr "Destination :"
+msgstr "Destination :"
 
 #: StampPhoto.py:217
 msgid "No images found in the selected folder."
@@ -191,11 +191,11 @@ msgstr "Succès"
 
 #: StampPhoto.py:280
 msgid "Conversion completed successfully!"
-msgstr "Conversion terminée avec succès !"
+msgstr "Conversion terminée avec succès !"
 
 #: StampPhoto.py:297
 msgid "Batch conversion completed successfully!"
-msgstr "Conversion par lots terminée avec succès !"
+msgstr "Conversion par lots terminée avec succès !"
 
 #: StampPhoto.py:313
 msgid ""
@@ -237,22 +237,22 @@ msgid "Stopping after the current picture..."
 msgstr "Arrêt après la photo en cours…"
 
 msgid "A conversion is in progress. Stop it and exit StampPhoto?"
-msgstr "Une conversion est en cours. L’arrêter et quitter StampPhoto ?"
+msgstr "Une conversion est en cours. L’arrêter et quitter StampPhoto ?"
 
 msgid "{n} file(s) already exist in the destination folder."
 msgstr "{n} fichier(s) existe(nt) déjà dans le dossier de destination."
 
 msgid "Conversion stopped: {done} of {total} picture(s) converted."
-msgstr "Conversion arrêtée : {done} photo(s) convertie(s) sur {total}."
+msgstr "Conversion arrêtée : {done} photo(s) convertie(s) sur {total}."
 
 msgid "{n} existing file(s) kept."
 msgstr "{n} fichier(s) existant(s) conservé(s)."
 
 msgid "{n} picture(s) could not be converted:"
-msgstr "{n} photo(s) n'ont pas pu être convertie(s) :"
+msgstr "{n} photo(s) n'ont pas pu être convertie(s) :"
 
 msgid "The folder cannot be read:"
-msgstr "Le dossier ne peut pas être lu :"
+msgstr "Le dossier ne peut pas être lu :"
 
 msgid "Converting {name}..."
 msgstr "Conversion de {name}…"
@@ -261,19 +261,19 @@ msgid "{done} of {total} picture(s) converted."
 msgstr "{done} photo(s) convertie(s) sur {total}."
 
 msgid "Settings could not be saved:"
-msgstr "Les paramètres n'ont pas pu être enregistrés :"
+msgstr "Les paramètres n'ont pas pu être enregistrés :"
 
 #: StampPhoto.py:919
 msgid "Convert Selection ({n})"
-msgstr "Convertir la Selection ({n})"
+msgstr "Convertir la sélection ({n})"
 
 #: StampPhoto.py:920
 msgid "Convert Selection"
-msgstr "Convertir la Selection"
+msgstr "Convertir la sélection"
 
 #: StampPhoto.py:722
 msgid "Are you sure you want to exit StampPhoto?"
-msgstr "Etes vous certain de vouloir quitter StampPhoto?"
+msgstr "Voulez-vous vraiment quitter StampPhoto ?"
 
 #: StampPhoto.py:685
 msgid "Picture information"
@@ -281,23 +281,23 @@ msgstr "Information de l'image"
 
 #: StampPhoto.py:686
 msgid "File size:"
-msgstr "Taille du fichier:"
+msgstr "Taille du fichier :"
 
 #: StampPhoto.py:686
 msgid "Format:"
-msgstr "Format:"
+msgstr "Format :"
 
 #: StampPhoto.py:687
 msgid "Height:"
-msgstr "Hauteur:"
+msgstr "Hauteur :"
 
 #: StampPhoto.py:687
 msgid "Width:"
-msgstr "Largeur:"
+msgstr "Largeur :"
 
 #: StampPhoto.py:688
 msgid "Estimated size:"
-msgstr "Taille estimée:"
+msgstr "Taille estimée :"
 
 #: StampPhoto.py:705 StampPhoto.py:721
 msgid "Confirm Exit"
@@ -328,10 +328,10 @@ msgid "Exit Application"
 msgstr "Quitter l'application"
 
 msgid "Search: beginning of the name..."
-msgstr "Recherche : début du nom..."
+msgstr "Recherche : début du nom…"
 
 msgid "Selects every picture whose name starts with this text (* and ? wildcards allowed)"
-msgstr "Sélectionne toutes les images dont le nom commence par ce texte (jokers * et ? acceptés)"
+msgstr "Sélectionne toutes les images dont le nom commence par ce texte (jokers * et ? acceptés)"
 
 msgid "Ctrl+click or Shift+click to select several pictures"
 msgstr "Ctrl+clic ou Maj+clic pour sélectionner plusieurs images"
@@ -343,7 +343,7 @@ msgid "User manual"
 msgstr "Manuel utilisateur"
 
 msgid "Force resolution:"
-msgstr "Forcer la résolution :"
+msgstr "Forcer la résolution :"
 
 msgid "Auto (from file)"
 msgstr "Auto (selon le fichier)"
@@ -370,16 +370,16 @@ msgid "The file records no resolution."
 msgstr "Le fichier n'indique aucune résolution."
 
 msgid "Folder(s) not found: {folders}. Start StampPhoto with --diag for details."
-msgstr "Dossier(s) introuvable(s) : {folders}. Lancez StampPhoto avec --diag pour plus de détails."
+msgstr "Dossier(s) introuvable(s) : {folders}. Lancez StampPhoto avec --diag pour plus de détails."
 
 msgid "Size recalculated with forced resolution ({dpi} dpi)."
 msgstr "Taille recalculée avec la résolution forcée ({dpi} dpi)."
 
 msgid "{n} picture(s) starting with \"{pattern}\""
-msgstr "{n} image(s) commençant par « {pattern} »"
+msgstr "{n} image(s) commençant par « {pattern} »"
 
 msgid "No picture starts with \"{pattern}\""
-msgstr "Aucune image ne commence par « {pattern} »"
+msgstr "Aucune image ne commence par « {pattern} »"
 
 msgid "{n} picture(s) selected"
 msgstr "{n} image(s) sélectionnée(s)"
@@ -428,3 +428,268 @@ msgstr "Fichier"
 
 msgid "Help"
 msgstr "Aide"
+
+msgid "&Tools"
+msgstr "&Outils"
+
+msgid "&View"
+msgstr "&Affichage"
+
+msgid "Actual Size (100 %)"
+msgstr "Taille réelle (100 %)"
+
+msgid "All"
+msgstr "Tous"
+
+msgid "Angle added to the automatic straightening, for this picture"
+msgstr "Angle ajouté au redressement automatique, pour cette image"
+
+msgid "Angle found: {angle} degrees"
+msgstr "Angle détecté : {angle}°"
+
+msgid "Auto"
+msgstr "Auto"
+
+msgid "Cancel the rotation and the angle correction of this picture"
+msgstr "Annuler la rotation et la correction d'angle de cette image"
+
+msgid "Choose the new colour of the support"
+msgstr "Choisir la nouvelle couleur du support"
+
+msgid "Close"
+msgstr "Fermer"
+
+msgid "Colour of the support"
+msgstr "Couleur du support"
+
+msgid "Colour of the support:"
+msgstr "Couleur du support :"
+
+msgid "Copied: {name}"
+msgstr "Copié : {name}"
+
+msgid "Correction:"
+msgstr "Correction :"
+
+msgid "Country database:"
+msgstr "Base pays :"
+
+msgid "Crop at the edge of the teeth"
+msgstr "Rogner au bord des dents"
+
+msgid "Description"
+msgstr "Description"
+
+msgid "Description 1"
+msgstr "Description 1"
+
+msgid "Destination Folder"
+msgstr "Dossier de destination"
+
+msgid "Difference with the colour of the support above which a pixel belongs to the stamp (Auto: computed for each picture)"
+msgstr "Écart avec la couleur du support au-delà duquel un pixel fait partie du timbre (Auto : calculé pour chaque image)"
+
+msgid "Double click: copy the expected file name"
+msgstr "Double-clic : copier le nom de fichier attendu"
+
+msgid "Expected file name"
+msgstr "Nom de fichier attendu"
+
+msgid "Export to Excel..."
+msgstr "Exporter vers Excel…"
+
+msgid "Exported: {path}"
+msgstr "Exporté : {path}"
+
+msgid "First Picture"
+msgstr "Première image"
+
+msgid "Fit"
+msgstr "Ajuster"
+
+msgid "Fit to Window"
+msgstr "Ajuster à la fenêtre"
+
+msgid "Last Picture"
+msgstr "Dernière image"
+
+msgid "Margin:"
+msgstr "Marge :"
+
+msgid "Next Picture"
+msgstr "Image suivante"
+
+msgid "No country database found in:"
+msgstr "Aucune base pays trouvée dans :"
+
+msgid "Open the Photos Folder"
+msgstr "Ouvrir le dossier des photos"
+
+msgid "Photos looked for in:"
+msgstr "Photos cherchées dans :"
+
+msgid "Pixels of the original picture kept around the teeth"
+msgstr "Pixels de l'image d'origine conservés autour des dents"
+
+msgid "Preparing the conversion of {n} picture(s)..."
+msgstr "Préparation de la conversion de {n} image(s)…"
+
+msgid "Preparing the conversion..."
+msgstr "Préparation de la conversion…"
+
+msgid "Previous Picture"
+msgstr "Image précédente"
+
+msgid "Read the Folder Again"
+msgstr "Relire le dossier"
+
+msgid "Reset this picture"
+msgstr "Réinitialiser cette image"
+
+msgid "Retouching"
+msgstr "Retouches"
+
+msgid "Rotate:"
+msgstr "Rotation :"
+
+msgid "Show the retouching in the preview"
+msgstr "Voir les retouches dans l'aperçu"
+
+msgid "Stamp not found on its support in {n} picture(s): converted without straightening, crop or new colour of the support:"
+msgstr "Timbre non détecté sur son support dans {n} image(s) : converties sans redressement, rognage ni nouvelle couleur du support :"
+
+msgid "Stamp not found on its support: straightening, crop and colour of the support are not applied. Try another tolerance."
+msgstr "Timbre non détecté sur son support : redressement, rognage et couleur du support ne sont pas appliqués. Essayez une autre tolérance."
+
+msgid "Stamps Without Photo"
+msgstr "Timbres sans photo"
+
+msgid "Stamps Without Photo..."
+msgstr "Timbres sans photo…"
+
+msgid "Stamps without photo"
+msgstr "Timbres sans photo"
+
+msgid "Stamps without photo: {country}"
+msgstr "Timbres sans photo : {country}"
+
+msgid "Straighten automatically"
+msgstr "Redresser automatiquement"
+
+msgid "Sub-N°"
+msgstr "Sous-N°"
+
+msgid "The database could not be read:"
+msgstr "La base n'a pas pu être lue :"
+
+msgid ""
+"The destination folder is the source folder.\n"
+"\n"
+"The converted files will be added to your pictures, and a later conversion of all the pictures would convert them again (names ending with _low_low...).\n"
+"\n"
+"Convert into the source folder anyway?"
+msgstr ""
+"Le dossier de destination est le dossier source.\n"
+"\n"
+"Les fichiers convertis s'ajouteront à vos images, et une prochaine conversion de toutes les images les convertirait à nouveau (noms terminés par _low_low…).\n"
+"\n"
+"Convertir quand même dans le dossier source ?"
+
+msgid "The file could not be written: it is probably open in Excel."
+msgstr "Le fichier n'a pas pu être écrit : il est probablement ouvert dans Excel."
+
+msgid "The openpyxl module is needed to write Excel files."
+msgstr "Le module openpyxl est nécessaire pour écrire des fichiers Excel."
+
+msgid "Tolerance:"
+msgstr "Tolérance :"
+
+msgid "Turn this picture to the left"
+msgstr "Tourner cette image vers la gauche"
+
+msgid "Turn this picture to the right"
+msgstr "Tourner cette image vers la droite"
+
+msgid "Turned by {deg} degrees"
+msgstr "Tournée de {deg}°"
+
+msgid "Type"
+msgstr "Type"
+
+msgid "Type:"
+msgstr "Type :"
+
+msgid "Value / Color"
+msgstr "Valeur / Couleur"
+
+msgid "Wheel: zoom. Drag: move. Double click: 100 % / fit."
+msgstr "Molette : zoom. Glisser : déplacer. Double-clic : 100 % / ajuster."
+
+msgid "Year"
+msgstr "Année"
+
+msgid "Yvert N°"
+msgstr "N° Yvert"
+
+msgid "Zoom In"
+msgstr "Zoom avant"
+
+msgid "Zoom Out"
+msgstr "Zoom arrière"
+
+msgid "{missing} stamp(s) without photo out of {total} ({percent:.1f} %)"
+msgstr "{missing} timbre(s) sans photo sur {total} ({percent:.1f} %)"
+
+msgid "{n} picture(s) in the folder."
+msgstr "{n} image(s) dans le dossier."
+
+msgid "Excel Files"
+msgstr "Fichiers Excel"
+
+msgid "Without photo"
+msgstr "Sans photo"
+
+msgid "Colour of the Support of All the Pictures..."
+msgstr "Couleur du support de toutes les images…"
+
+msgid "Colour of the Support of All the Pictures"
+msgstr "Couleur du support de toutes les images"
+
+msgid "Choose a destination folder other than the source folder: the original pictures must not be replaced."
+msgstr "Choisissez un dossier de destination différent du dossier source : les images d'origine ne doivent pas être remplacées."
+
+msgid "The support of the stamps (black or greyish card...) is replaced by the same colour in every picture. The pictures keep their size; the originals are not modified."
+msgstr "Le support des timbres (carton noir ou grisâtre…) est remplacé par la même couleur dans toutes les images. Les images gardent leur taille ; les originaux ne sont pas modifiés."
+
+msgid "New colour of the support:"
+msgstr "Nouvelle couleur du support :"
+
+msgid "Pictures"
+msgstr "Images"
+
+msgid "All the pictures of the folder ({n})"
+msgstr "Toutes les images du dossier ({n})"
+
+msgid "The selected pictures ({n})"
+msgstr "Les images sélectionnées ({n})"
+
+msgid "Files written"
+msgstr "Fichiers écrits"
+
+msgid "Same name and same format as the original (TIFF stays TIFF)"
+msgstr "Même nom et même format que l'original (un TIFF reste un TIFF)"
+
+msgid "Same name, JPG format"
+msgstr "Même nom, format JPG"
+
+msgid "Destination folder:"
+msgstr "Dossier de destination :"
+
+msgid "Convert"
+msgstr "Convertir"
+
+msgid "No dark support around the stamp (photo already cropped?): the picture is left as it is."
+msgstr "Pas de support sombre autour du timbre (photo déjà rognée ?) : l'image est laissée telle quelle."
+
+msgid "Several stamps or a booklet pane, not one stamp on a support: the picture is left as it is."
+msgstr "Plusieurs timbres ou un feuillet de carnet, pas un timbre seul sur un support : l'image est laissée telle quelle."

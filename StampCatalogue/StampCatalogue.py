@@ -11,6 +11,13 @@ Author: Boris du Reau
 Date: 2026-10-31 (corrections 2026-12-06)
 """
 
+# Modules shared by the suite (StampOfficeCommon, in the parent folder of this program)
+import os as _os
+import sys as _sys
+_SUITE_DIR = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+if _SUITE_DIR not in _sys.path:
+    _sys.path.insert(0, _SUITE_DIR)
+
 import sys
 import os
 import sqlite3
@@ -33,7 +40,8 @@ from PyQt6.QtGui import (QPixmap, QIcon, QAction, QActionGroup, QDesktopServices
 # Internal module imports
 import SCAppLanguage
 from SCAppLanguage import _, get_language
-from SuiteIcons import suite_icon, TOOLBAR_SIZE
+from StampOfficeCommon.SuiteIcons import suite_icon, TOOLBAR_SIZE
+from StampOfficeCommon import CatalogueSync
 from SCAppPaths import get_app_dir, get_config_path
 from SCAboutDlg import SCAboutDlg
 from SCConfig import ConfigManager
@@ -153,6 +161,9 @@ class MainWindow(QMainWindow):
 
         # Re-apply every text when the language changes
         SCAppLanguage.add_language_listener(self.retranslate_ui)
+
+        # .db and .mdb versions of a country that differ: said once the window is shown
+        QTimer.singleShot(600, lambda: CatalogueSync.warn_at_start(self, self.db_dir, _))
 
     def _detect_available_countries(self):
         """Detect country database files in the Databases folder."""
@@ -1418,7 +1429,7 @@ if __name__ == '__main__':
     # Qt's own texts (Yes / No buttons of the message boxes...) in the configured language
     SCAppLanguage.install_qt_translator()
     # Unexpected errors: message + log (…/StampCatalogue/error.log) instead of closing
-    import ErrorHandler
+    from StampOfficeCommon import ErrorHandler
     from SCAppPaths import get_locale_dir
     ErrorHandler.install("StampCatalogue", get_locale_dir(), get_language)
     window = MainWindow()

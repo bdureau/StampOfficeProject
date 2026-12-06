@@ -10,7 +10,7 @@ Author: Boris du Reau
 """
 import configparser
 
-import ConfigFile
+from StampOfficeCommon import ConfigFile
 import sys
 from pathlib import Path
 

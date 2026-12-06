@@ -10,7 +10,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=cp1252\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: pygettext.py 1.5\n"
 
@@ -76,7 +76,7 @@ msgid "Year:"
 msgstr ""
 
 #: StampDatabase.py:215
-msgid "Catalog N°:"
+msgid "Catalog NÂ°:"
 msgstr ""
 
 #: StampDatabase.py:217
@@ -92,7 +92,7 @@ msgid "Year"
 msgstr ""
 
 #: StampDatabase.py:234
-msgid "Yvert N°"
+msgid "Yvert NÂ°"
 msgstr ""
 
 #: StampDatabase.py:235
@@ -116,11 +116,11 @@ msgid "Stamp Catalogue Record Editor"
 msgstr ""
 
 #: StampDatabase.py:283
-msgid "Yvert N°:"
+msgid "Yvert NÂ°:"
 msgstr ""
 
 #: StampDatabase.py:284
-msgid "Sub N° / Variant:"
+msgid "Sub NÂ° / Variant:"
 msgstr ""
 
 #: StampDatabase.py:286
@@ -345,7 +345,7 @@ msgid "User manual file not found."
 msgstr ""
 
 
-msgid "Sub N°"
+msgid "Sub NÂ°"
 msgstr ""
 
 msgid "The Access database has no Stamp_List table."
@@ -456,7 +456,7 @@ msgstr ""
 msgid "Nothing pasted: every row is already in the catalogue."
 msgstr ""
 
-msgid "Row {row}: N° {nbr} ({type})"
+msgid "Row {row}: NÂ° {nbr} ({type})"
 msgstr ""
 
 msgid "... and {count} other row(s)."
@@ -474,10 +474,10 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-msgid "Row {row} (N° {nbr}), column {column}: '{value}' ({reason})"
+msgid "Row {row} (NÂ° {nbr}), column {column}: '{value}' ({reason})"
 msgstr ""
 
-msgid "N° {nbr}, column {column}: '{value}' ({reason})"
+msgid "NÂ° {nbr}, column {column}: '{value}' ({reason})"
 msgstr ""
 
 msgid "These records cannot get the computed sequence and are left unchanged:"
@@ -540,7 +540,7 @@ msgstr ""
 msgid "Every French term already has a line in this language."
 msgstr ""
 
-msgid "No glossary line found. The file needs at least the columns Section (or one sheet per section), Français and Traduction + Langue (or English)."
+msgid "No glossary line found. The file needs at least the columns Section (or one sheet per section), FranÃ§ais and Traduction + Langue (or English)."
 msgstr ""
 
 msgid "Section"
@@ -919,4 +919,19 @@ msgid "The {format} version of '{name}' is already identical."
 msgstr ""
 
 msgid "The {format} version of '{name}' is synchronised: {new} record(s) added, {changed} updated."
+msgstr ""
+
+msgid "SQLite and Access Versions"
+msgstr ""
+
+msgid "The SQLite (.db) and Access (.mdb) versions of these countries are different:"
+msgstr ""
+
+msgid "{country}: {newer} modified on {date}, {older} not updated"
+msgstr ""
+
+msgid "In StampDatabase, open the most recent version and use File > Convert to SQLite / Synchronise (or Convert to Access / Synchronise) to update the other one."
+msgstr ""
+
+msgid "Do not warn again for these versions"
 msgstr ""

@@ -16,7 +16,7 @@ msgstr ""
 
 #: SDAboutDlg.py:35
 msgid "About StampDatabase"
-msgstr "A propos de StampDatabase"
+msgstr "À propos de StampDatabase"
 
 #: SDAboutDlg.py:80
 msgid "StampDatabase"

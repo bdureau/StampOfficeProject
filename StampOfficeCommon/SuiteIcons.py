@@ -2,10 +2,9 @@
 Suite icons
 -----------
 The icon set shared by every application of the StampOffice suite
-(Images/icons, built by packaging/icons/make_icons.py). An identical copy of
-this file is kept in each application folder, like ErrorHandler.py.
+(Images/icons, built by packaging/icons/make_icons.py). Single copy in StampOfficeCommon.
 
-    from SuiteIcons import suite_icon
+    from StampOfficeCommon.SuiteIcons import suite_icon
     action.setIcon(suite_icon("save", images_dir))
 
 Each icon is drawn on the same 24 px grid; the 16, 24, 32 and 48 px files are

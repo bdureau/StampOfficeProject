@@ -12,7 +12,7 @@ import configparser
 from pathlib import Path
 
 from SCAppLanguage import get_language
-import ConfigFile
+from StampOfficeCommon import ConfigFile
 from SCAppPaths import read_config_into
 
 

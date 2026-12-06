@@ -6,7 +6,7 @@ Dialog window for selecting and creating stamp items from catalog Databases.
 Author: Boris du Reau
 """
 import sys
-from PhotoNames import photo_name, find_photo
+from StampOfficeCommon.PhotoNames import photo_name, find_photo
 from PyQt6.QtCore import Qt
 from pathlib import Path
 from PyQt6 import QtGui

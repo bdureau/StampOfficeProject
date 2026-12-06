@@ -11,28 +11,28 @@ msgid "Create Catalog Rich Text Stamp"
 msgstr "Créer un timbre catalogue enrichi"
 
 msgid "Pochette type:"
-msgstr "Type de pochette :"
+msgstr "Type de pochette :"
 
 msgid "Country:"
-msgstr "Pays:"
+msgstr "Pays :"
 
 msgid "Stamp type:"
-msgstr "Type de timbre:"
+msgstr "Type de timbre :"
 
 msgid "Years:"
-msgstr "Année:"
+msgstr "Année :"
 
 msgid "Stamp nbr:"
-msgstr "N° timbre:"
+msgstr "N° timbre :"
 
 msgid "Width (mm):"
-msgstr "Largeur (mm):"
+msgstr "Largeur (mm) :"
 
 msgid "Height (mm):"
-msgstr "Hauteur (mm):"
+msgstr "Hauteur (mm) :"
 
 msgid "Description format:"
-msgstr "Format de la description:"
+msgstr "Format de la description :"
 
 msgid "Description 1"
 msgstr "Description 1"

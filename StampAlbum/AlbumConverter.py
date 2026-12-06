@@ -19,6 +19,13 @@ Images and Help); they do not change the editor.
 
 Author: Boris du Reau
 """
+
+# Modules shared by the suite (StampOfficeCommon, in the parent folder of this program)
+import os as _os
+import sys as _sys
+_SUITE_DIR = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+if _SUITE_DIR not in _sys.path:
+    _sys.path.insert(0, _SUITE_DIR)
 import gettext
 import json
 import os
@@ -28,7 +35,8 @@ import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 from ACAboutDlg import ACAboutDlg
-from SuiteIcons import suite_icon, TOOLBAR_SIZE
+from StampOfficeCommon.SuiteIcons import suite_icon, TOOLBAR_SIZE
+from StampOfficeCommon import ConfigFile
 
 from PyQt6.QtCore import QLibraryInfo, QLocale, QSettings, Qt, QTimer, QTranslator, QUrl
 from PyQt6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QIcon, QKeySequence
@@ -205,6 +213,10 @@ class Settings:
         self.values = {}
         for key, default in self.DEFAULTS.items():
             self.values[key] = self._read(key, default)
+        # Language shared by the suite (StampOffice.cfg) first
+        shared = ConfigFile.read_shared().get("language")
+        if shared in dict(LANGUAGES):
+            self.values["language"] = shared
         if self.values["language"] not in dict(LANGUAGES):
             self.values["language"] = default_language()
         if self.values["existing_policy"] not in (POLICY_ASK, POLICY_OVERWRITE, POLICY_SKIP, POLICY_RENAME):
@@ -254,6 +266,8 @@ class Settings:
             self.values[key] = value
             self.qs.setValue(key, list(value) if isinstance(value, list) else value)
         self.qs.sync()
+        if "language" in new_values:
+            ConfigFile.write_shared({"language": new_values["language"]})
 
     # Per-mode conveniences (last folders used)
     def get(self, key, default=""):
@@ -1486,7 +1500,7 @@ class ConverterWindow(QMainWindow):
 
 def main():
     app = QApplication(sys.argv)
-    import ErrorHandler
+    from StampOfficeCommon import ErrorHandler
     from AppLanguage import get_language
     from SAAppPaths import get_locale_dir
     # message + log instead of closing the program

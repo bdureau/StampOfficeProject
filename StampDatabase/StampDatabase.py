@@ -8,8 +8,15 @@ Author: Boris du Reau
 Year: 2026
 """
 
+# Modules shared by the suite (StampOfficeCommon, in the parent folder of this program)
+import os as _os
+import sys as _sys
+_SUITE_DIR = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+if _SUITE_DIR not in _sys.path:
+    _sys.path.insert(0, _SUITE_DIR)
+
 import sys
-from PhotoNames import photo_name, find_photo, photo_target_dir
+from StampOfficeCommon.PhotoNames import photo_name, find_photo, photo_target_dir
 import sqlite3
 from pathlib import Path
 import shutil  # Requis pour la méthode handle_dropped_image
@@ -50,7 +57,8 @@ from InfoTab import InfoTab
 # Localization setup
 from SDAppPaths import get_locale_dir, get_config_path
 from SDAppLanguage import get_language, translator
-from SuiteIcons import suite_icon, TOOLBAR_SIZE
+from StampOfficeCommon.SuiteIcons import suite_icon, TOOLBAR_SIZE
+from StampOfficeCommon import CatalogueSync
 
 _ = translator('StampDatabase')   # follows live language changes
 
@@ -108,6 +116,8 @@ class MainWindow(QMainWindow):
         self._load_country_list()
         self._open_master()
         self._on_tab_changed()
+        # .db and .mdb versions of a country that differ: said once the window is shown
+        QTimer.singleShot(600, lambda: CatalogueSync.warn_at_start(self, self.db_dir, _))
 
     def handle_dropped_image(self, source_image_path: Path):
         """Prend en charge l'image glissée-déposée, la renomme et la copie."""
@@ -690,6 +700,7 @@ class MainWindow(QMainWindow):
             delete_missing = False
             if existed:
                 if plan.empty:
+                    CatalogueSync.record(self.db_dir, [name])     # both versions agree
                     QMessageBox.information(self, title, _("The {format} version of '{name}' is already identical.").format(
                         format=fmt, name=name))
                     return
@@ -724,6 +735,8 @@ class MainWindow(QMainWindow):
         finally:
             if dst is not None:
                 dst.conn.close()
+        # Both versions of the country agree: no warning at the next start (CatalogueSync)
+        CatalogueSync.record(self.db_dir, [name])
         if existed:
             QMessageBox.information(self, title, _("The {format} version of '{name}' is synchronised: {new} record(s) "
                                                    "added, {changed} updated.").format(
@@ -1682,7 +1695,7 @@ class MainWindow(QMainWindow):
 if __name__ == '__main__':
     app = QApplication(sys.argv)
     # Unexpected errors: message + log (…/StampDatabase/error.log) instead of closing
-    import ErrorHandler
+    from StampOfficeCommon import ErrorHandler
     ErrorHandler.install("StampDatabase", get_locale_dir(), get_language)
     import SDAppLanguage
     SDAppLanguage.install_qt_translator()   # OK, Cancel, Yes, No in the interface language

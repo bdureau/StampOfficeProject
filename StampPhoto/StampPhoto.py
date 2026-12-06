@@ -28,7 +28,18 @@ Conversion rules:
     still converted;
   - existing files in the destination are only replaced after confirmation,
     and two pictures with the same name (timbre.png, timbre.jpg) produce
-    different files.
+    different files;
+  - 16-bit scans are reduced to 8 bits (not clipped to white); the resolution
+    (dpi) is written in the JPG, recalculated for the new size so that the
+    size in mm stays right; the colour profile (ICC) is kept;
+  - retouching (see SPRetouch): rotation by quarter turns, automatic
+    straightening, crop at the edge of the perforation teeth with a margin,
+    new colour for the support of the stamp.
+
+Viewing: zoom with the mouse wheel, 100 % (Ctrl+1), fit (Ctrl+0); Page Up /
+Page Down: previous / next picture; F5: read the folder again.
+Tools > Stamps Without Photo: stamps of a country database whose photo is
+missing in Photos/<country> (see SPCatalogue).
 
 Compiled version: the icons (Images), translations (locale) and manuals (Help)
 are found next to the executable, in its parent folder, or inside the
@@ -38,6 +49,13 @@ executable when they were bundled (see SPAppPaths and StampPhoto.spec).
 Author: Boris du Reau
 Date: 2026-11-01
 """
+
+# Modules shared by the suite (StampOfficeCommon, in the parent folder of this program)
+import os as _os
+import sys as _sys
+_SUITE_DIR = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+if _SUITE_DIR not in _sys.path:
+    _sys.path.insert(0, _SUITE_DIR)
 
 import os
 import re
@@ -55,18 +73,24 @@ from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton, QFileDialog, QMessageBox, QComboBox,
     QProgressBar, QStatusBar, QToolBar, QListWidget, QListWidgetItem, QLineEdit,
-    QSplitter, QAbstractItemView, QGroupBox, QFormLayout
+    QSplitter, QAbstractItemView, QGroupBox, QFormLayout, QCheckBox, QSpinBox,
+    QDoubleSpinBox, QColorDialog, QToolButton, QGridLayout, QScrollArea
 )
 from PyQt6.QtGui import (QAction, QActionGroup, QPixmap, QIcon, QCloseEvent, QImageReader, QDesktopServices,
-                         QIntValidator, QKeySequence)
-from PyQt6.QtCore import Qt, QLibraryInfo, QLocale, QTranslator, QUrl, QItemSelectionModel
+                         QIntValidator, QKeySequence, QImage, QColor)
+from PyQt6.QtCore import Qt, QLibraryInfo, QLocale, QTranslator, QUrl, QItemSelectionModel, QTimer
+
+import SPRetouch
+from SPRetouch import RetouchSettings, to_rgb8, retouch, output_dpi
+from SPZoomView import ZoomView
 
 from SPAbout import SPAboutDlg
-from SuiteIcons import suite_icon, TOOLBAR_SIZE
+from StampOfficeCommon.SuiteIcons import suite_icon, TOOLBAR_SIZE
 from SPConfig import SPConfigDialog
 
 from SPAppIcon import embedded_app_icon
-from SPAppPaths import (get_config_path as _config_path_in_app, get_images_dir,
+from StampOfficeCommon import ConfigFile
+from SPAppPaths import (get_config_path as _config_path_in_app, get_images_dir, get_app_dir,
                         get_locale_dir, find_resource, find_program_file, diagnostic_report)
 
 CONFIG_FILE = "StampPhoto.cfg"
@@ -166,15 +190,38 @@ def install_qt_translator(lang: str):
 # ============================================================================
 
 def prepare_rgb(im: Image.Image) -> Image.Image:
-    """Picture ready to be saved as JPG: EXIF orientation applied and
-    transparent areas filled with white."""
-    im = ImageOps.exif_transpose(im)
-    if im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info):
-        im = im.convert("RGBA")
-        background = Image.new("RGB", im.size, (255, 255, 255))
-        background.paste(im, mask=im.getchannel("A"))
-        return background
-    return im.convert("RGB")
+    """Picture ready to be saved as JPG: EXIF orientation applied, 16-bit scans
+    reduced to 8 bits and transparent areas filled with white (see SPRetouch)."""
+    return to_rgb8(im)
+
+
+def load_for_output(im: Image.Image):
+    """(8-bit RGB picture, ICC profile to write or None).
+    The colour profile of an RGB picture is kept; a CMYK picture with a profile
+    is converted to sRGB with it; a grey profile is not valid in an RGB JPG."""
+    icc = im.info.get("icc_profile")
+    if im.mode == "CMYK" and icc:
+        try:
+            from io import BytesIO
+            from PIL import ImageCms
+            im = ImageOps.exif_transpose(im)
+            im = ImageCms.profileToProfile(im, ImageCms.ImageCmsProfile(BytesIO(icc)),
+                                           ImageCms.createProfile("sRGB"), outputMode="RGB")
+            return to_rgb8(im), None
+        except Exception:   # noqa: BLE001 - damaged profile: plain conversion
+            return to_rgb8(im), None
+    keep = icc if im.mode in ("RGB", "RGBA", "P", "RGBX") else None
+    return to_rgb8(im), keep
+
+
+def pil_to_qpixmap(im: Image.Image) -> QPixmap:
+    rgb = im.convert("RGB")
+    data = rgb.tobytes("raw", "RGB")
+    qimage = QImage(data, rgb.width, rgb.height, 3 * rgb.width, QImage.Format.Format_RGB888)
+    return QPixmap.fromImage(qimage.copy())
+
+
+PREVIEW_SIZE = 1600      # longest side of the retouched preview
 
 
 def resize_longest_side(im: Image.Image, max_side: int) -> Image.Image:
@@ -284,13 +331,22 @@ class StampPhotoApp(QMainWindow):
 
         self._pixmap_cache = (None, QPixmap())
         self._picture_info = None
+        # Retouching: per picture {path: [quarter turns, manual angle]}, preview caches
+        self.edits = {}
+        self._preview_base = (None, None, 1.0)
+        self._preview_cache = (None, None, None)
+        self._preview_timer = QTimer(self)
+        self._preview_timer.setSingleShot(True)
+        self._preview_timer.setInterval(200)
+        self._preview_timer.timeout.connect(lambda: self._update_image_display(keep_view=True))
 
         self._busy = False
         self._stop_requested = False
         self._close_after_batch = False
 
         self.config_path = get_config_path()
-        self.config = configparser.ConfigParser()
+        # RawConfigParser: a folder name may contain "%" (no interpolation)
+        self.config = configparser.RawConfigParser()
         self._load_config()
         self._setup_translation()
 
@@ -324,6 +380,15 @@ class StampPhotoApp(QMainWindow):
             "jpeg_quality": "85",
             "forced_dpi": "auto"
         }
+        self.config["Retouch"] = {
+            "straighten": "no",
+            "crop": "no",
+            "margin": "10",
+            "change_background": "no",
+            "background": "#ffffff",
+            "tolerance": "0",
+            "preview": "yes"
+        }
         self.config["Resolutions"] = {
             "low_width": "800",
             "medium_width": "1600",
@@ -339,6 +404,8 @@ class StampPhotoApp(QMainWindow):
 
         if source is not None:
             self._read_config_file(source)
+        else:
+            ConfigFile.apply_shared(self.config)     # language shared by the suite
 
         self.current_lang = self.config.get("General", "language", fallback="fr")
         self.source_dir = self.config.get("General", "last_source_dir", fallback="")
@@ -348,14 +415,12 @@ class StampPhotoApp(QMainWindow):
             self._save_config()
 
     def _read_config_file(self, path: Path):
-        for encoding in ("utf-8", "cp1252"):
-            try:
-                self.config.read(path, encoding=encoding)
-                return
-            except UnicodeDecodeError:
-                continue
-            except configparser.Error:
-                return
+        """Common format of the suite (UTF-8, or cp1252 for old files); the language
+        shared by the suite (StampOffice.cfg) is applied."""
+        try:
+            ConfigFile.read_into(self.config, path)
+        except configparser.Error:
+            pass
 
     def _save_config(self):
         if not self.config.has_section("General"):
@@ -366,10 +431,20 @@ class StampPhotoApp(QMainWindow):
         self.config["General"]["last_dest_dir"] = getattr(self, "dest_dir", "")
         if hasattr(self, "combo_force_dpi"):
             self.config["General"]["forced_dpi"] = self._current_forced_dpi_str()
+        if hasattr(self, "chk_straighten"):
+            if not self.config.has_section("Retouch"):
+                self.config.add_section("Retouch")
+            r = self.config["Retouch"]
+            r["straighten"] = "yes" if self.chk_straighten.isChecked() else "no"
+            r["crop"] = "yes" if self.chk_crop.isChecked() else "no"
+            r["margin"] = str(self.spin_margin.value())
+            r["change_background"] = "yes" if self.chk_background.isChecked() else "no"
+            r["background"] = self.background_colour.name()
+            r["tolerance"] = str(self.spin_tolerance.value())
+            r["preview"] = "yes" if self.chk_preview.isChecked() else "no"
 
         try:
-            with open(self.config_path, "w", encoding="utf-8") as f:
-                self.config.write(f)
+            ConfigFile.write(self.config, self.config_path)      # also StampOffice.cfg (language)
         except OSError as e:
             if hasattr(self, "status"):
                 self.status.showMessage(f"{self._('Settings could not be saved:')} {e}", 6000)
@@ -422,8 +497,21 @@ class StampPhotoApp(QMainWindow):
         self.act_tb_convert = action("convert_one", self._convert_current_or_selection)
         self.act_tb_convert_all = action("convert_all", self._convert_all)
         self.act_stop = action("stop", self._request_stop, "Esc")
+        self.act_bulk_background = action("image", self._bulk_background)
         self.act_stop.setEnabled(False)
         self.action_preferences = action("settings", self._open_config_dialog)
+        # View: zoom and navigation
+        self.act_zoom_in = action("zoom", lambda: self.view.zoom_in(), QKeySequence.StandardKey.ZoomIn)
+        self.act_zoom_out = action("", lambda: self.view.zoom_out(), QKeySequence.StandardKey.ZoomOut)
+        self.act_zoom_100 = action("", lambda: self.view.actual_size(), "Ctrl+1")
+        self.act_zoom_fit = action("", lambda: self.view.fit(), "Ctrl+0")
+        self.act_prev = action("", self._prev_image, QKeySequence.StandardKey.MoveToPreviousPage)
+        self.act_next = action("", self._next_image, QKeySequence.StandardKey.MoveToNextPage)
+        self.act_first = action("", self._first_image, "Ctrl+Home")
+        self.act_last = action("", self._last_image, "Ctrl+End")
+        self.act_refresh = action("", self._refresh_folder, QKeySequence.StandardKey.Refresh)
+        # Tools
+        self.act_missing = action("report", self._show_missing_photos)
         self.action_manual = action("manual", self._show_manual, QKeySequence.StandardKey.HelpContents)
         self.action_about = action("about", self._show_about)
 
@@ -431,9 +519,16 @@ class StampPhotoApp(QMainWindow):
         self.menu_file = menubar.addMenu("")
         for act in (self.act_source, self.act_dest, None, self.action_exit):
             self.menu_file.addSeparator() if act is None else self.menu_file.addAction(act)
+        self.menu_view = menubar.addMenu("")
+        for act in (self.act_zoom_in, self.act_zoom_out, self.act_zoom_100, self.act_zoom_fit, None,
+                    self.act_prev, self.act_next, self.act_first, self.act_last, None, self.act_refresh):
+            self.menu_view.addSeparator() if act is None else self.menu_view.addAction(act)
         self.menu_conversion = menubar.addMenu("")
-        for act in (self.act_tb_convert, self.act_tb_convert_all, None, self.act_stop):
+        for act in (self.act_tb_convert, self.act_tb_convert_all, None, self.act_bulk_background, None,
+                    self.act_stop):
             self.menu_conversion.addSeparator() if act is None else self.menu_conversion.addAction(act)
+        self.menu_tools = menubar.addMenu("")
+        self.menu_tools.addAction(self.act_missing)
         self.menu_config = menubar.addMenu("")
         self.menu_config.addAction(self.action_preferences)
         self.menu_lang = self.menu_config.addMenu(suite_icon("language", IMAGES_DIR), "")
@@ -461,7 +556,9 @@ class StampPhotoApp(QMainWindow):
             return bar
 
         self.tb_folders = toolbar("tbFile", [self.act_source, self.act_dest, None, self.action_exit])
-        self.tb_conversion = toolbar("tbConversion", [self.act_tb_convert, self.act_tb_convert_all, self.act_stop])
+        self.tb_conversion = toolbar("tbConversion", [self.act_tb_convert, self.act_tb_convert_all,
+                                                      self.act_bulk_background, self.act_stop,
+                                                      None, self.act_missing])
         self.tb_tools = toolbar("tbHelp", [self.action_preferences, self.action_manual, self.action_about])
 
         # ------------------------------------------------------------------ Central widget & splitter
@@ -500,11 +597,9 @@ class StampPhotoApp(QMainWindow):
         view_layout.setContentsMargins(0, 0, 0, 0)
 
         # Preview area
-        self.image_label = QLabel()
-        self.image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.image_label.setStyleSheet("background-color: #242424; border: 1px solid #444; "
-                                       "border-radius: 4px; color: #dddddd;")
-        self.image_label.setMinimumSize(200, 200)
+        # Preview with zoom (wheel, Ctrl+1 = 100 %, Ctrl+0 = fit, drag to move)
+        self.view = ZoomView()
+        self.view.zoomChanged.connect(self._on_zoom_changed)
 
         # Information panel
         self.info_box = QGroupBox()
@@ -566,9 +661,45 @@ class StampPhotoApp(QMainWindow):
         self.lbl_mm_note.setStyleSheet("color: #8a5a00;")
         info_form.addRow(self.lbl_mm_note)
 
+        self._build_retouch_box()
+
+        # Right column (information + retouching), with a scroll bar on small screens
+        side_widget = QWidget()
+        side_inner = QVBoxLayout(side_widget)
+        side_inner.setContentsMargins(0, 0, 0, 0)
+        side_inner.addWidget(self.info_box)
+        side_inner.addWidget(self.retouch_box)
+        side_inner.addStretch(1)
+        self.side_scroll = QScrollArea()
+        self.side_scroll.setWidget(side_widget)
+        self.side_scroll.setWidgetResizable(True)
+        self.side_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.side_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.side_scroll.setFixedWidth(262)
+        side = QVBoxLayout()
+        side.addWidget(self.side_scroll)
+
+        preview_col = QVBoxLayout()
+        preview_col.addWidget(self.view, stretch=1)
+        zoom_row = QHBoxLayout()
+        zoom_row.addStretch(1)
+        self.btn_zoom_out = QToolButton(); self.btn_zoom_out.setText("\u2212")
+        self.btn_zoom_out.clicked.connect(self.view.zoom_out)
+        self.btn_zoom_in = QToolButton(); self.btn_zoom_in.setText("+")
+        self.btn_zoom_in.clicked.connect(self.view.zoom_in)
+        self.btn_zoom_100 = QToolButton(); self.btn_zoom_100.setText("100 %")
+        self.btn_zoom_100.clicked.connect(self.view.actual_size)
+        self.btn_zoom_fit = QToolButton()
+        self.btn_zoom_fit.clicked.connect(self.view.fit)
+        self.lbl_zoom = QLabel()
+        self.lbl_zoom.setMinimumWidth(60)
+        for wdg in (self.btn_zoom_out, self.lbl_zoom, self.btn_zoom_in, self.btn_zoom_100, self.btn_zoom_fit):
+            zoom_row.addWidget(wdg)
+        preview_col.addLayout(zoom_row)
+
         picture_row = QHBoxLayout()
-        picture_row.addWidget(self.image_label, stretch=1)
-        picture_row.addWidget(self.info_box, alignment=Qt.AlignmentFlag.AlignTop)
+        picture_row.addLayout(preview_col, stretch=1)
+        picture_row.addLayout(side)
         view_layout.addLayout(picture_row, stretch=1)
 
         # Name of current picture
@@ -674,6 +805,193 @@ class StampPhotoApp(QMainWindow):
         self._save_config()
         self._show_picture_info(self._picture_info)
 
+    # ------------------------------------------------------------------ retouching panel
+    def _build_retouch_box(self):
+        """Retouching: rotation and manual angle are kept per picture; the other
+        options apply to every picture (saved in StampPhoto.cfg)."""
+        cfg = lambda key, default: self.config.get("Retouch", key, fallback=default)
+        yes = lambda key: cfg(key, "no").lower() in ("yes", "1", "true", "on")
+
+        self.retouch_box = QGroupBox()
+        self.retouch_box.setFixedWidth(240)
+        grid = QGridLayout(self.retouch_box)
+        grid.setColumnStretch(1, 1)
+        row = 0
+
+        # Quarter turns (this picture)
+        self.lbl_rotate = QLabel()
+        self.btn_rot_left = QToolButton(); self.btn_rot_left.setText("\u21ba")
+        self.btn_rot_right = QToolButton(); self.btn_rot_right.setText("\u21bb")
+        self.btn_rot_left.clicked.connect(lambda: self._turn(-1))
+        self.btn_rot_right.clicked.connect(lambda: self._turn(1))
+        rot = QHBoxLayout()
+        rot.addWidget(self.btn_rot_left); rot.addWidget(self.btn_rot_right); rot.addStretch(1)
+        grid.addWidget(self.lbl_rotate, row, 0); grid.addLayout(rot, row, 1); row += 1
+
+        self.chk_straighten = QCheckBox()
+        self.chk_straighten.setChecked(yes("straighten"))
+        grid.addWidget(self.chk_straighten, row, 0, 1, 2); row += 1
+
+        # Manual correction of the angle (this picture), added to the automatic one
+        self.lbl_angle = QLabel()
+        self.spin_angle = QDoubleSpinBox()
+        self.spin_angle.setRange(-45.0, 45.0)
+        self.spin_angle.setSingleStep(0.1)
+        self.spin_angle.setDecimals(1)
+        self.spin_angle.setSuffix(" \u00b0")
+        grid.addWidget(self.lbl_angle, row, 0); grid.addWidget(self.spin_angle, row, 1); row += 1
+
+        self.chk_crop = QCheckBox()
+        self.chk_crop.setChecked(yes("crop"))
+        grid.addWidget(self.chk_crop, row, 0, 1, 2); row += 1
+        self.lbl_margin = QLabel()
+        self.spin_margin = QSpinBox()
+        self.spin_margin.setRange(0, 500)
+        self.spin_margin.setSuffix(" px")
+        self.spin_margin.setValue(int(cfg("margin", "10") or 10))
+        grid.addWidget(self.lbl_margin, row, 0); grid.addWidget(self.spin_margin, row, 1); row += 1
+
+        self.chk_background = QCheckBox()
+        self.chk_background.setChecked(yes("change_background"))
+        self.background_colour = QColor(cfg("background", "#ffffff"))
+        if not self.background_colour.isValid():
+            self.background_colour = QColor("#ffffff")
+        self.btn_colour = QToolButton()
+        self.btn_colour.setFixedWidth(46)
+        self.btn_colour.clicked.connect(self._choose_background)
+        bg = QHBoxLayout()
+        bg.addWidget(self.chk_background, 1); bg.addWidget(self.btn_colour)
+        grid.addLayout(bg, row, 0, 1, 2); row += 1
+
+        # Distance to the support colour above which a pixel belongs to the stamp (0 = automatic)
+        self.lbl_tolerance = QLabel()
+        self.spin_tolerance = QSpinBox()
+        self.spin_tolerance.setRange(0, 254)
+        self.spin_tolerance.setValue(int(cfg("tolerance", "0") or 0))
+        grid.addWidget(self.lbl_tolerance, row, 0); grid.addWidget(self.spin_tolerance, row, 1); row += 1
+
+        self.chk_preview = QCheckBox()
+        self.chk_preview.setChecked(yes("preview") if self.config.has_option("Retouch", "preview") else True)
+        grid.addWidget(self.chk_preview, row, 0, 1, 2); row += 1
+
+        self.lbl_retouch_info = QLabel()
+        self.lbl_retouch_info.setWordWrap(True)
+        self.lbl_retouch_info.setStyleSheet("color: #2b6cb0;")
+        grid.addWidget(self.lbl_retouch_info, row, 0, 1, 2); row += 1
+
+        self.btn_reset_picture = QPushButton()
+        self.btn_reset_picture.clicked.connect(self._reset_picture_edits)
+        grid.addWidget(self.btn_reset_picture, row, 0, 1, 2)
+
+        self._update_colour_button()
+        for chk in (self.chk_straighten, self.chk_crop, self.chk_background, self.chk_preview):
+            chk.toggled.connect(self._on_retouch_option_changed)
+        for spin in (self.spin_margin, self.spin_tolerance):
+            spin.valueChanged.connect(self._on_retouch_option_changed)
+        self.spin_angle.valueChanged.connect(self._on_angle_changed)
+
+    def _update_colour_button(self):
+        self.btn_colour.setStyleSheet(f"background-color: {self.background_colour.name()}; "
+                                      "border: 1px solid #888; border-radius: 3px;")
+
+    def _choose_background(self):
+        colour = QColorDialog.getColor(self.background_colour, self, self._("Colour of the support"))
+        if colour.isValid():
+            self.background_colour = colour
+            self._update_colour_button()
+            if not self.chk_background.isChecked():
+                self.chk_background.setChecked(True)     # also refreshes the preview
+            else:
+                self._on_retouch_option_changed()
+
+    def _on_retouch_option_changed(self, *args):
+        self._save_config()
+        self._preview_timer.start()
+
+    def _current_path(self):
+        if self.images and 0 <= self.current_index < len(self.images):
+            return self.images[self.current_index]
+        return None
+
+    def _edit_of(self, path):
+        return self.edits.get(path, [0, 0.0])
+
+    def _turn(self, direction: int):
+        path = self._current_path()
+        if path is None:
+            return
+        turns, angle = self._edit_of(path)
+        self.edits[path] = [(turns + direction) % 4, angle]
+        self._update_image_display()
+
+    def _on_angle_changed(self, value):
+        path = self._current_path()
+        if path is None or getattr(self, "_loading_edit", False):
+            return
+        turns, _angle = self._edit_of(path)
+        self.edits[path] = [turns, round(value, 1)]
+        self._preview_timer.start()
+
+    def _reset_picture_edits(self):
+        path = self._current_path()
+        if path is not None and path in self.edits:
+            del self.edits[path]
+            self._update_image_display()
+
+    def retouch_settings(self, path, scale: float = 1.0) -> RetouchSettings:
+        """Retouching of a picture. scale < 1 for a reduced copy (preview): the margin,
+        given in pixels of the full picture, is reduced alike."""
+        turns, angle = self._edit_of(path)
+        c = self.background_colour
+        return RetouchSettings(
+            quarter_turns=turns, straighten=self.chk_straighten.isChecked(), angle_offset=angle,
+            crop=self.chk_crop.isChecked(), margin=int(round(self.spin_margin.value() * scale)),
+            change_background=self.chk_background.isChecked(), background=(c.red(), c.green(), c.blue()),
+            tolerance=self.spin_tolerance.value())
+
+    def _retouched_preview(self, path):
+        """(QPixmap, pixel scale, analysis) of the retouched picture, on a reduced copy."""
+        if self._preview_base[0] != path:
+            with Image.open(path) as im:
+                rgb = to_rgb8(im)
+            scale = min(1.0, PREVIEW_SIZE / max(rgb.size))
+            if scale < 1.0:
+                rgb = rgb.resize((max(1, round(rgb.width * scale)), max(1, round(rgb.height * scale))),
+                                 Image.Resampling.LANCZOS)
+            self._preview_base = (path, rgb, scale)
+        _path, base, scale = self._preview_base
+        settings = self.retouch_settings(path, scale)
+        key = (path, repr(settings))
+        if self._preview_cache[0] != key:
+            picture, analysis = retouch(base, settings)
+            self._preview_cache = (key, pil_to_qpixmap(picture), analysis)
+        return self._preview_cache[1], 1.0 / scale, self._preview_cache[2]
+
+    def _show_retouch_info(self, path, analysis):
+        turns, angle = self._edit_of(path)
+        parts = []
+        if turns:
+            parts.append(self._("Turned by {deg} degrees").format(deg=turns * 90))
+        settings = self.retouch_settings(path)
+        if settings.needs_analysis() and analysis is not None:
+            if not analysis.found:
+                if analysis.message == "no dark support":
+                    parts.append(self._("No dark support around the stamp (photo already cropped?): "
+                                        "the picture is left as it is."))
+                elif analysis.message == "several objects":
+                    parts.append(self._("Several stamps or a booklet pane, not one stamp on a support: "
+                                        "the picture is left as it is."))
+                else:
+                    parts.append(self._("Stamp not found on its support: straightening, crop and colour "
+                                        "of the support are not applied. Try another tolerance."))
+            elif settings.straighten:
+                parts.append(self._("Angle found: {angle} degrees").format(angle=self._number(analysis.angle, 1)))
+        self.lbl_retouch_info.setText("\n".join(parts))
+        self.lbl_retouch_info.setVisible(bool(parts))
+
+    def _on_zoom_changed(self, zoom):
+        self.lbl_zoom.setText(f"{zoom * 100:.0f} %")
+
     def retranslate_ui(self):
         """Update all interface labels immediately when language changes."""
         self.setWindowTitle(self._("StampPhoto - stampOffice Suite"))
@@ -689,6 +1007,7 @@ class StampPhotoApp(QMainWindow):
                           (self.action_exit, "&Quit"),
                           (self.act_tb_convert, "Convert the Picture (or the Selection)"),
                           (self.act_tb_convert_all, "Convert All"), (self.act_stop, "Stop"),
+                          (self.act_bulk_background, "Colour of the Support of All the Pictures..."),
                           (self.action_preferences, "Settings..."), (self.action_manual, "User Manual"),
                           (self.action_about, "About StampPhoto")):
             act.setText(self._(text))
@@ -715,6 +1034,43 @@ class StampPhotoApp(QMainWindow):
                           ("dpi", self._("Resolution:")), ("mm", self._("Estimated size:"))):
             self.info_titles[key].setText(text)
         self.lbl_force_dpi.setText(self._("Force resolution:"))
+
+        # View, tools, retouching
+        self.menu_view.setTitle(self._("&View"))
+        self.menu_tools.setTitle(self._("&Tools"))
+        for act, text in ((self.act_zoom_in, "Zoom In"), (self.act_zoom_out, "Zoom Out"),
+                          (self.act_zoom_100, "Actual Size (100 %)"), (self.act_zoom_fit, "Fit to Window"),
+                          (self.act_prev, "Previous Picture"), (self.act_next, "Next Picture"),
+                          (self.act_first, "First Picture"), (self.act_last, "Last Picture"),
+                          (self.act_refresh, "Read the Folder Again"),
+                          (self.act_missing, "Stamps Without Photo...")):
+            act.setText(self._(text))
+            act.setToolTip(self._(text))
+        self.btn_zoom_fit.setText(self._("Fit"))
+        self.btn_zoom_in.setToolTip(self._("Zoom In") + " (Ctrl++)")
+        self.btn_zoom_out.setToolTip(self._("Zoom Out") + " (Ctrl+-)")
+        self.btn_zoom_100.setToolTip(self._("Actual Size (100 %)") + " (Ctrl+1)")
+        self.btn_zoom_fit.setToolTip(self._("Fit to Window") + " (Ctrl+0)")
+        self.view.setToolTip(self._("Wheel: zoom. Drag: move. Double click: 100 % / fit."))
+        self.retouch_box.setTitle(self._("Retouching"))
+        self.lbl_rotate.setText(self._("Rotate:"))
+        self.btn_rot_left.setToolTip(self._("Turn this picture to the left"))
+        self.btn_rot_right.setToolTip(self._("Turn this picture to the right"))
+        self.chk_straighten.setText(self._("Straighten automatically"))
+        self.lbl_angle.setText(self._("Correction:"))
+        self.spin_angle.setToolTip(self._("Angle added to the automatic straightening, for this picture"))
+        self.chk_crop.setText(self._("Crop at the edge of the teeth"))
+        self.lbl_margin.setText(self._("Margin:"))
+        self.spin_margin.setToolTip(self._("Pixels of the original picture kept around the teeth"))
+        self.chk_background.setText(self._("Colour of the support:"))
+        self.btn_colour.setToolTip(self._("Choose the new colour of the support"))
+        self.lbl_tolerance.setText(self._("Tolerance:"))
+        self.spin_tolerance.setSpecialValueText(self._("Auto"))
+        self.spin_tolerance.setToolTip(self._("Difference with the colour of the support above which a pixel "
+                                              "belongs to the stamp (Auto: computed for each picture)"))
+        self.chk_preview.setText(self._("Show the retouching in the preview"))
+        self.btn_reset_picture.setText(self._("Reset this picture"))
+        self.btn_reset_picture.setToolTip(self._("Cancel the rotation and the angle correction of this picture"))
         self.combo_force_dpi.setItemText(0, self._("Auto (from file)"))
 
         self._update_selection_state()
@@ -802,6 +1158,8 @@ class StampPhotoApp(QMainWindow):
 
         self.current_index = 0 if self.images else -1
         self._pixmap_cache = (None, QPixmap())
+        self._preview_base = (None, None, 1.0)
+        self._preview_cache = (None, None, None)
         self._update_image_display()
         self._on_search_changed()
 
@@ -818,13 +1176,15 @@ class StampPhotoApp(QMainWindow):
                 self._picture_info = None
         return self._pixmap_cache[1]
 
-    def _update_image_display(self):
-        """Render the current image inside the central preview widget."""
+    def _update_image_display(self, keep_view: bool = False):
+        """Render the current image inside the central preview widget
+        (retouched when retouching is active and shown in the preview)."""
         if not self.images or self.current_index < 0:
-            self.image_label.setText(self._("No images found in the selected folder."))
+            self.view.show_message(self._("No images found in the selected folder."))
             self.lbl_counter.setText("- / -")
             self.lbl_name.setText("")
             self._show_picture_info(None)
+            self.lbl_retouch_info.setVisible(False)
             return
 
         self.lbl_name.setText(os.path.basename(self.images[self.current_index]))
@@ -834,16 +1194,28 @@ class StampPhotoApp(QMainWindow):
             self.list_images.blockSignals(False)
         self.list_images.scrollToItem(self.list_images.item(self.current_index))
 
+        path = self.images[self.current_index]
+        self._loading_edit = True
+        self.spin_angle.setValue(self._edit_of(path)[1])
+        self._loading_edit = False
+
         pixmap = self._current_pixmap()
-        if not pixmap.isNull():
-            scaled_pixmap = pixmap.scaled(
-                self.image_label.size(),
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation
-            )
-            self.image_label.setPixmap(scaled_pixmap)
+        settings = self.retouch_settings(path)
+        analysis = None
+        if pixmap.isNull():
+            self.view.show_message(self._("Failed to load image."))
+        elif self.chk_preview.isChecked() and not settings.is_identity():
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            try:
+                preview, pixel_scale, analysis = self._retouched_preview(path)
+                self.view.set_pixmap(preview, pixel_scale, keep_view)
+            except Exception:   # noqa: BLE001 - unreadable by Pillow: plain preview
+                self.view.set_pixmap(pixmap, 1.0, keep_view)
+            finally:
+                QApplication.restoreOverrideCursor()
         else:
-            self.image_label.setText(self._("Failed to load image."))
+            self.view.set_pixmap(pixmap, 1.0, keep_view)
+        self._show_retouch_info(path, analysis)
 
         self._show_picture_info(self._picture_info)
 
@@ -897,11 +1269,6 @@ class StampPhotoApp(QMainWindow):
         else:
             self.lbl_mm_note.setText("")
             self.lbl_mm_note.setVisible(False)
-
-    def resizeEvent(self, event):
-        """Maintain proper image scaling when window dimensions change."""
-        super().resizeEvent(event)
-        self._update_image_display()
 
     def _on_list_current_changed(self, row: int):
         """List selection change handler."""
@@ -977,6 +1344,35 @@ class StampPhotoApp(QMainWindow):
             self.current_index += 1
             self._update_image_display()
 
+    def _first_image(self):
+        if self.images:
+            self.current_index = 0
+            self._update_image_display()
+
+    def _last_image(self):
+        if self.images:
+            self.current_index = len(self.images) - 1
+            self._update_image_display()
+
+    def _refresh_folder(self):
+        """F5: read the source folder again (new scans), staying on the same picture."""
+        if not self.source_dir or self._busy:
+            return
+        current = self._current_path()
+        self._preview_base = (None, None, 1.0)
+        self._preview_cache = (None, None, None)
+        self._load_images_from_source()
+        if current in self.images:
+            self.current_index = self.images.index(current)
+            self._update_image_display()
+        self.status.showMessage(self._("{n} picture(s) in the folder.").format(n=len(self.images)), 4000)
+
+    def _show_missing_photos(self):
+        from SPCatalogue import MissingPhotosDialog
+        dlg = MissingPhotosDialog(get_app_dir() / "Databases", get_app_dir() / "Photos", self.config, self._, self)
+        dlg.exec()
+        self._save_config()
+
     # ------------------------------------------------------------------ conversion
     def _target_sizes(self, target_choice: str):
         """[(longest side in px, file suffix)] for selected preset or typed pixel size."""
@@ -1017,33 +1413,72 @@ class StampPhotoApp(QMainWindow):
                 return data
         return text
 
-    def _output_base_name(self, img_path: str) -> str:
+    def _same_name_counts(self):
+        return Counter(os.path.splitext(os.path.basename(p))[0].lower() for p in self.images)
+
+    def _output_base_name(self, img_path: str, same_name=None) -> str:
         stem, ext = os.path.splitext(os.path.basename(img_path))
-        same_name = Counter(os.path.splitext(os.path.basename(p))[0].lower() for p in self.images)
+        if same_name is None:
+            same_name = self._same_name_counts()
         if same_name[stem.lower()] > 1:
             return f"{stem}_{ext.lstrip('.').lower()}"
         return stem
 
     def _plan_conversion(self, img_paths, target_key):
         sizes = self._target_sizes(target_key)
+        # Counted once (counting for each picture took minutes for thousands of pictures)
+        same_name = self._same_name_counts()
         plan = []
         for img_path in img_paths:
-            base = self._output_base_name(img_path)
+            base = self._output_base_name(img_path, same_name)
             outputs = [(size, os.path.join(self.dest_dir, f"{base}{suffix}.jpg")) for size, suffix in sizes]
             plan.append((img_path, outputs))
         return plan
 
-    def _resize_and_save_jpg(self, img_path: str, outputs):
+    def _source_dpi(self, img_path: str):
+        """Resolution written in the converted files: the forced resolution, else the one
+        of the file when it is a real scan resolution, else None."""
+        forced = self._get_forced_dpi()
+        if forced:
+            return (forced, forced)
+        try:
+            dpi = read_picture_info(img_path)["dpi"]
+        except Exception:   # noqa: BLE001
+            return None
+        if dpi and min(dpi) >= MIN_REAL_DPI:
+            return dpi
+        return None
+
+    def _resize_and_save_jpg(self, img_path: str, outputs) -> bool:
+        """Convert one picture to every size of outputs. False when retouching was asked
+        but the stamp could not be found on its support (picture converted without it)."""
         try:
             quality = int(self.config.get("General", "jpeg_quality", fallback="85"))
         except ValueError:
             quality = 85
         quality = min(95, max(1, quality))
 
+        dpi = self._source_dpi(img_path)
+        settings = self.retouch_settings(img_path)
         with Image.open(img_path) as im:
-            rgb_im = prepare_rgb(im)
-            for max_side, dest_path in outputs:
-                resize_longest_side(rgb_im, max_side).save(dest_path, "JPEG", quality=quality)
+            rgb_im, icc = load_for_output(im)
+        found = True
+        if not settings.is_identity():
+            rgb_im, analysis = retouch(rgb_im, settings)
+            if settings.needs_analysis() and analysis is not None and not analysis.found:
+                found = False
+            if dpi and settings.quarter_turns % 2:
+                dpi = (dpi[1], dpi[0])
+        for max_side, dest_path in outputs:
+            out = resize_longest_side(rgb_im, max_side)
+            options = {"quality": quality}
+            new_dpi = output_dpi(dpi, max(rgb_im.size), max(out.size))
+            if new_dpi:
+                options["dpi"] = new_dpi
+            if icc:
+                options["icc_profile"] = icc
+            out.save(dest_path, "JPEG", **options)
+        return found
 
     def _check_paths_configured(self) -> bool:
         if not self.images:
@@ -1054,8 +1489,28 @@ class StampPhotoApp(QMainWindow):
             return False
         return True
 
-    def _ask_existing(self, plan):
-        existing = [dest for _src, outputs in plan for _size, dest in outputs if os.path.exists(dest)]
+    @staticmethod
+    def _existing_outputs(plan):
+        return [dest for _src, outputs in plan for _size, dest in outputs if os.path.exists(dest)]
+
+    def _confirm_same_folder(self) -> bool:
+        """The destination is the source folder: the converted files will appear among
+        the pictures, and would be converted again (timbre_low_low.jpg)."""
+        same = os.path.normcase(os.path.abspath(self.source_dir)) == os.path.normcase(os.path.abspath(self.dest_dir))
+        if not same:
+            return True
+        reply = QMessageBox.question(
+            self, self._("Destination Folder"),
+            self._("The destination folder is the source folder.\n\n"
+                   "The converted files will be added to your pictures, and a later conversion "
+                   "of all the pictures would convert them again (names ending with _low_low...).\n\n"
+                   "Convert into the source folder anyway?"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        return reply == QMessageBox.StandardButton.Yes
+
+    def _ask_existing(self, plan, existing=None):
+        if existing is None:
+            existing = self._existing_outputs(plan)
         if not existing:
             return "replace"
         box = QMessageBox(self)
@@ -1080,13 +1535,15 @@ class StampPhotoApp(QMainWindow):
     def _set_busy(self, busy: bool, batch: bool):
         """Lock or unlock controls during batch conversion."""
         self._busy = busy
-        for act in (self.act_source, self.act_dest, self.act_tb_convert, self.act_tb_convert_all):
+        for act in (self.act_source, self.act_dest, self.act_tb_convert, self.act_tb_convert_all,
+                    self.act_bulk_background):
             act.setEnabled(not busy)
         self.act_stop.setEnabled(busy and batch)
 
         for widget in (self.btn_convert, self.btn_convert_all, self.combo_res,
                        self.action_preferences, self.menu_lang, self.edit_search,
-                       self.list_images, self.combo_force_dpi):
+                       self.list_images, self.combo_force_dpi, self.retouch_box, self.act_refresh,
+                       self.act_missing, self.act_prev, self.act_next, self.act_first, self.act_last):
             widget.setEnabled(not busy)
 
         self.btn_convert_sel.setEnabled(not busy and bool(self.list_images.selectedItems()))
@@ -1106,17 +1563,35 @@ class StampPhotoApp(QMainWindow):
     def _run_conversion(self, img_paths, batch: bool):
         if self._busy or not self._check_paths_configured():
             return
-        plan = self._plan_conversion(img_paths, self._current_resolution_choice())
-        decision = self._ask_existing(plan)
+        if not self._confirm_same_folder():
+            return
+        # Preparation (names, files already present): can take a moment for thousands of pictures
+        self.status.showMessage(self._("Preparing the conversion of {n} picture(s)...").format(n=len(img_paths)))
+        self.progress_bar.setRange(0, 0)
+        self.progress_bar.setFormat(self._("Preparing the conversion..."))
+        self.progress_bar.setTextVisible(True)
+        self.progress_bar.setVisible(True)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        QApplication.processEvents()
+        try:
+            plan = self._plan_conversion(img_paths, self._current_resolution_choice())
+            existing = self._existing_outputs(plan)
+        finally:
+            QApplication.restoreOverrideCursor()
+            self.progress_bar.setVisible(False)
+            self.progress_bar.setFormat("%p %")
+            self.status.clearMessage()
+        decision = self._ask_existing(plan, existing)
         if decision is None:
             return
 
         total = len(plan)
         converted, skipped, failures = 0, 0, []
+        not_found = []
         already_done = 0
         self._stop_requested = False
         self._set_busy(True, batch)
-        self.progress_bar.setMaximum(total)
+        self.progress_bar.setRange(0, total)
         self.progress_bar.setValue(0)
         try:
             for i, (img_path, outputs) in enumerate(plan):
@@ -1132,7 +1607,8 @@ class StampPhotoApp(QMainWindow):
                 self.status.showMessage(self._("Converting {name}...").format(name=name))
                 if outputs:
                     try:
-                        self._resize_and_save_jpg(img_path, outputs)
+                        if not self._resize_and_save_jpg(img_path, outputs):
+                            not_found.append(name)
                         converted += 1
                     except Exception as e:
                         failures.append(f"{name}: {self._failure_reason(e)}")
@@ -1146,7 +1622,7 @@ class StampPhotoApp(QMainWindow):
         if self._close_after_batch:
             self.close()
             return
-        self._report(total - already_done, converted, skipped, failures, stopped, batch)
+        self._report(total - already_done, converted, skipped, failures, stopped, batch, not_found)
 
     def _failure_reason(self, error: Exception) -> str:
         if isinstance(error, UnidentifiedImageError):
@@ -1157,7 +1633,7 @@ class StampPhotoApp(QMainWindow):
             return error.strerror
         return str(error) or error.__class__.__name__
 
-    def _report(self, total, converted, skipped, failures, stopped, batch):
+    def _report(self, total, converted, skipped, failures, stopped, batch, not_found=()):
         lines = []
         if stopped:
             lines.append(self._("Conversion stopped: {done} of {total} picture(s) converted.")
@@ -1167,6 +1643,13 @@ class StampPhotoApp(QMainWindow):
                          else self._("Conversion completed successfully!"))
         if skipped:
             lines.append(self._("{n} existing file(s) kept.").format(n=skipped))
+        if not_found:
+            lines.append("")
+            lines.append(self._("Stamp not found on its support in {n} picture(s): converted without "
+                                "straightening, crop or new colour of the support:").format(n=len(not_found)))
+            lines += ["\u2022 " + n for n in not_found[:10]]
+            if len(not_found) > 10:
+                lines.append("\u2026")
         if failures:
             if not stopped:
                 lines.append(self._("{done} of {total} picture(s) converted.").format(done=converted, total=total))
@@ -1193,6 +1676,87 @@ class StampPhotoApp(QMainWindow):
         paths = self._selected_paths()
         if paths:
             self._run_conversion(paths, batch=True)
+
+    # ------------------------------------------------------------------ same colour of support for all
+    def _bulk_background(self):
+        """Conversion > Colour of the Support of All the Pictures: the same colour of
+        support in every picture (or the selection), at full size (see SPBulkBackground)."""
+        from SPBulkBackground import BulkBackgroundDialog, output_path, save_picture
+        if self._busy or not self._check_paths_configured():
+            return
+        if os.path.normcase(os.path.abspath(self.source_dir)) == os.path.normcase(os.path.abspath(self.dest_dir)):
+            QMessageBox.warning(self, self._("Colour of the Support of All the Pictures"),
+                                self._("Choose a destination folder other than the source folder: "
+                                       "the original pictures must not be replaced."))
+            return
+        dlg = BulkBackgroundDialog(self._, self.background_colour, self.chk_straighten.isChecked(),
+                                   self.chk_crop.isChecked(), self.spin_margin.value(), len(self.images),
+                                   len(self._selected_paths()), self.dest_dir, self)
+        if not dlg.exec():
+            return
+        v = dlg.values()
+        # The colour and the options chosen become those of the Retouching panel
+        self.background_colour = v["colour"]
+        self._update_colour_button()
+        for widget, value in ((self.chk_background, True), (self.chk_straighten, v["straighten"]),
+                              (self.chk_crop, v["crop"])):
+            widget.blockSignals(True); widget.setChecked(value); widget.blockSignals(False)
+        self.spin_margin.blockSignals(True); self.spin_margin.setValue(v["margin"]); self.spin_margin.blockSignals(False)
+        self._save_config()
+        self._preview_cache = (None, None, None)
+        self._update_image_display(keep_view=True)
+
+        paths = self._selected_paths() if v["selection"] else list(self.images)
+        plan = [(p, [(0, output_path(self.dest_dir, p, v["keep_format"]))]) for p in paths]
+        decision = self._ask_existing(plan)
+        if decision is None:
+            return
+        try:
+            quality = min(95, max(1, int(self.config.get("General", "jpeg_quality", fallback="85"))))
+        except ValueError:
+            quality = 85
+
+        total = len(plan)
+        done, skipped, failures, not_found = 0, 0, [], []
+        self._stop_requested = False
+        self._set_busy(True, True)
+        self.progress_bar.setRange(0, total)
+        self.progress_bar.setValue(0)
+        try:
+            for i, (src, outputs) in enumerate(plan):
+                if self._stop_requested:
+                    break
+                dest = outputs[0][1]
+                name = os.path.basename(src)
+                if decision == "skip" and os.path.exists(dest):
+                    skipped += 1
+                else:
+                    self.status.showMessage(self._("Converting {name}...").format(name=name))
+                    try:
+                        settings = self.retouch_settings(src)
+                        settings.change_background = True
+                        dpi = self._source_dpi(src)
+                        with Image.open(src) as im:
+                            rgb, icc = load_for_output(im)
+                        picture, analysis = retouch(rgb, settings)
+                        if analysis is not None and not analysis.found:
+                            not_found.append(name)
+                        if dpi and settings.quarter_turns % 2:
+                            dpi = (dpi[1], dpi[0])
+                        save_picture(picture, dest, dpi, icc, quality)
+                        done += 1
+                    except Exception as e:   # noqa: BLE001 - one bad picture does not stop the others
+                        failures.append(f"{name}: {self._failure_reason(e)}")
+                self.progress_bar.setValue(i + 1)
+                QApplication.processEvents()
+        finally:
+            stopped = self._stop_requested
+            self._set_busy(False, True)
+            self.status.clearMessage()
+        if self._close_after_batch:
+            self.close()
+            return
+        self._report(total, done, skipped, failures, stopped, True, not_found)
 
     # ------------------------------------------------------------------ dialogs
     def _open_config_dialog(self):
@@ -1230,7 +1794,7 @@ class StampPhotoApp(QMainWindow):
 
 
 def show_diagnostic(app):
-    config = configparser.ConfigParser()
+    config = configparser.RawConfigParser()
     try:
         config.read(get_config_path(), encoding="utf-8")
     except (configparser.Error, UnicodeDecodeError):
@@ -1256,7 +1820,7 @@ if __name__ == "__main__":
         show_diagnostic(app)
         sys.exit(0)
     # Unexpected errors: message + log (…/StampPhoto/error.log) instead of closing
-    import ErrorHandler
+    from StampOfficeCommon import ErrorHandler
     ErrorHandler.install("StampPhoto", get_locale_dir("ErrorHandler", "fr"))
     window = StampPhotoApp()
     ErrorHandler.install("StampPhoto", get_locale_dir("ErrorHandler", window.current_lang),

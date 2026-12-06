@@ -10,7 +10,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=cp1252\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: pygettext.py 1.5\n"
 
@@ -443,3 +443,18 @@ msgstr ""
 msgid "Use File > Save to store the converted album as a .sta file."
 msgstr ""
 
+
+msgid "SQLite and Access Versions"
+msgstr ""
+
+msgid "The SQLite (.db) and Access (.mdb) versions of these countries are different:"
+msgstr ""
+
+msgid "{country}: {newer} modified on {date}, {older} not updated"
+msgstr ""
+
+msgid "In StampDatabase, open the most recent version and use File > Convert to SQLite / Synchronise (or Convert to Access / Synchronise) to update the other one."
+msgstr ""
+
+msgid "Do not warn again for these versions"
+msgstr ""

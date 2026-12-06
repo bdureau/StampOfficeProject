@@ -105,7 +105,7 @@ The applications share a common set of resources and work together as a desktop 
 
 ```text
 StampOfficeProject/
-├── Databases/       # Master and country catalogue databases
+├── Databases/       # Master and country catalogue databases (catalogue_sync.json: .db / .mdb agreement)
 ├── Help/            # User manuals and help resources
 ├── Images/          # Application icons and graphical resources
 ├── Photos/          # Stamp photographs
@@ -114,7 +114,9 @@ StampOfficeProject/
 ├── StampCatalogue/  # Collection and mancolist manager
 ├── StampDatabase/   # Catalogue administration
 ├── StampPhoto/      # Stamp photo viewer and converter
+├── StampOfficeCommon/ # Modules shared by every program (settings, catalogues, photos, icons, errors)
 ├── packaging/       # Build of the executables and of the Windows installer
+├── StampOffice.cfg  # Settings shared by the suite (language, database type)
 └── requirements.txt # Python dependencies
 ```
 

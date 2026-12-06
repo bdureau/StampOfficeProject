@@ -11,19 +11,19 @@ msgid "Current Album Info"
 msgstr "Informations sur l'album"
 
 msgid "Creation date:"
-msgstr "Date de création:"
+msgstr "Date de création :"
 
 msgid "Author:"
-msgstr "Auteur:"
+msgstr "Auteur :"
 
 msgid "Operating system:"
-msgstr "Système d'exploitation:"
+msgstr "Système d'exploitation :"
 
 msgid "Total pages:"
-msgstr "Nombre de pages:"
+msgstr "Nombre de pages :"
 
 msgid "Total stamps:"
-msgstr "Nombre de timbres:"
+msgstr "Nombre de timbres :"
 
 msgid "OK"
 msgstr "Confirmer"
@@ -53,4 +53,4 @@ msgid "Russian"
 msgstr "Russe"
 
 msgid "Album language:"
-msgstr "Langue de l'album :"
+msgstr "Langue de l'album :"

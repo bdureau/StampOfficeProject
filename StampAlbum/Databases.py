@@ -5,7 +5,9 @@ Handles database connections and queries for both the master database
 (stamp boxes, global settings, messages) and country-specific Databases
 (stamp catalogues, series, types, and issues).
 
-Supports SQLite and Microsoft Access (via PyODBC).
+Supports SQLite and Microsoft Access (via PyODBC). Connections, names between
+brackets (key, type, year are reserved words of Access) and catalogue order are
+those of the whole suite (StampOfficeCommon/Catalogue.py).
 
 Author: Boris du Reau
 """
@@ -14,6 +16,7 @@ from pathlib import Path
 
 from SAAppPaths import get_app_dir, get_db_dir, get_db_type
 from AppLanguage import translator
+from StampOfficeCommon.Catalogue import connect, natural_key, catalogue_order
 
 _ = translator('Databases')   # follows live language changes
 
@@ -54,16 +57,12 @@ class DB:
     def _connect_sqlite(self, path: Path):
         # sqlite3.connect silently creates an empty file if the path does not exist:
         # we check first to provide a clear error message.
-        if not path.is_file():
-            raise FileNotFoundError(f"Database not found: {path}")
-        return sqlite3.connect(path)
+        return connect(path, read_only=False)
 
     def _connect_access(self, path: Path):
         if pyodbc is None:
             raise RuntimeError(_("pyodbc is required to open Microsoft Access Databases"))
-        if not path.is_file():
-            raise FileNotFoundError(f"Database not found: {path}")
-        return pyodbc.connect(f"Driver={{Microsoft Access Driver (*.mdb, *.accdb)}};DBQ={path};")
+        return connect(path, read_only=False)
 
     def _init_db_connections(self, country: str):
         """Establish connections to master and selected country Databases based on configuration."""
@@ -128,54 +127,46 @@ class DB:
 
     def loadStampType(self):
         """Retrieve distinct stamp category types from the active country catalogue."""
-        query = (
-            "SELECT DISTINCT type FROM Stamp_List WHERE type IS NOT NULL ORDER"
-            " BY type ASC"
-        )
+        query = "SELECT DISTINCT [type] FROM [Stamp_List] WHERE [type] IS NOT NULL"
         res = self.DBExecute(self.dbCurCountry, query)
-        return [row[0] for row in res.fetchall() if row[0] is not None]
+        return sorted((row[0] for row in res.fetchall() if row[0] is not None), key=lambda t: str(t).lower())
 
     def loadStampList(self, stampType: str, year: str):
         """Load stamp keys and catalogue numbers filtered by stamp category and issue year."""
+        # Catalogue order computed here: records without a sequence last, with SQLite and Access alike
         query = """
-            SELECT key, nbr FROM Stamp_list 
-            WHERE type = ? AND year = ? 
-            ORDER BY sequence, ascii_seq, nbr, year ASC
+            SELECT [key], [nbr], [sequence], [ascii_seq], [sub_nbr] FROM [Stamp_List]
+            WHERE [type] = ? AND [year] = ?
         """
         res = self.DBExecute(self.dbCurCountry, query, (stampType, year))
-        return [[row[0], row[1]] for row in res.fetchall() if row[0] is not None]
+        rows = sorted((r for r in res.fetchall() if r[0] is not None),
+                      key=lambda r: catalogue_order(r[2], r[3], r[1], r[4]))
+        return [[row[0], row[1]] for row in rows]
 
     def getMinYearForType(self, stampType: str):
         """Find the earliest available issue year for a given stamp type."""
-        query = (
-            "SELECT DISTINCT year FROM Stamp_List WHERE type = ? AND year IS NOT"
-            " NULL ORDER BY year ASC"
-        )
+        query = "SELECT DISTINCT [year] FROM [Stamp_List] WHERE [type] = ? AND [year] IS NOT NULL"
         res = self.DBExecute(self.dbCurCountry, query, (stampType,))
-        row = res.fetchone()
-        return row[0] if row else ""
+        years = sorted((row[0] for row in res.fetchall()), key=natural_key)
+        return years[0] if years else ""
 
     def loadYearList(self, stampType: str):
         """Retrieve all unique issue years for a specified stamp category."""
-        query = """
-            SELECT DISTINCT year FROM Stamp_list 
-            WHERE type = ? AND year IS NOT NULL 
-            ORDER BY year ASC
-        """
+        query = "SELECT DISTINCT [year] FROM [Stamp_List] WHERE [type] = ? AND [year] IS NOT NULL"
         res = self.DBExecute(self.dbCurCountry, query, (stampType,))
-        return [row[0] for row in res.fetchall()]
+        return sorted((row[0] for row in res.fetchall()), key=natural_key)
 
     def getStampSubNbr(self, Key):
         """Get sub-number designations associated with a specific stamp record key."""
-        query = "SELECT sub_nbr FROM stamp_list WHERE Key = ?"
+        query = "SELECT [sub_nbr] FROM [Stamp_List] WHERE [key] = ?"
         res = self.DBExecute(self.dbCurCountry, query, (Key,))
         return [row[0] for row in res.fetchall()]
 
     def getPochette(self, stampNbr, stampType, stampYear, stampKey):
         """Find matching stamp mount box dimensions based on stamp width and height."""
         query1 = """
-            SELECT width, height FROM stamp_list 
-            WHERE type = ? AND year = ? AND nbr = ? AND key = ?
+            SELECT [width], [height] FROM [Stamp_List]
+            WHERE [type] = ? AND [year] = ? AND [nbr] = ? AND [key] = ?
         """
         res = self.DBExecute(
             self.dbCurCountry,
@@ -198,9 +189,9 @@ class DB:
     def stampChanged(self, stampNbr, Key):
         """Fetch full details for a selected stamp record."""
         query = """
-            SELECT nbr, year, valuecolor, stampDescription, width, height, sub_nbr, stampDescription1 
-            FROM stamp_list
-            WHERE nbr = ? AND Key = ?
+            SELECT [nbr], [year], [valuecolor], [stampDescription], [width], [height], [sub_nbr], [stampDescription1]
+            FROM [Stamp_List]
+            WHERE [nbr] = ? AND [key] = ?
         """
         res = self.DBExecute(self.dbCurCountry, query, (str(stampNbr), Key))
         row = res.fetchone()

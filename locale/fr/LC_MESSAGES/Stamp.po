@@ -16,11 +16,11 @@ msgstr ""
 
 #: Stamp.py:172
 msgid "Add Stamp"
-msgstr "Ajouter Timbre"
+msgstr "Ajouter un timbre"
 
 #: Stamp.py:315
 msgid "Edit Stamp"
-msgstr "Modifier Timbre"
+msgstr "Modifier le timbre"
 
 msgid "Add Rich Text Stamp"
 msgstr "Ajouter un timbre en texte enrichi"

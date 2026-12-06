@@ -20,11 +20,11 @@ msgstr "Configuration"
 
 #: StampCatalogue.py:104
 msgid "Language:"
-msgstr "Langue:"
+msgstr "Langue :"
 
 #: StampCatalogue.py:111
 msgid "Database Type:"
-msgstr "Type de Base:"
+msgstr "Type de base :"
 
 #: StampCatalogue.py:120 StampCatalogue.py:296
 msgid "OK"
@@ -40,19 +40,19 @@ msgstr "Toutes"
 
 #: StampCatalogue.py:269
 msgid "Create New Collection"
-msgstr "Créer Nouvelle Collection"
+msgstr "Nouvelle collection"
 
 #: StampCatalogue.py:276
 msgid "e.g. France Mint 1900-1950"
-msgstr "ex: France Neuf 1900-1950"
+msgstr "ex. : France neufs 1900-1950"
 
 #: StampCatalogue.py:277
 msgid "Collection Name:"
-msgstr "Nom Collection:"
+msgstr "Nom de la collection :"
 
 #: StampCatalogue.py:281
 msgid "Country:"
-msgstr "Pays:"
+msgstr "Pays :"
 
 #: StampCatalogue.py:299
 msgid "StampCatalogue - Stamp Collection Manager"
@@ -68,7 +68,7 @@ msgstr "Créer une nouvelle collection"
 
 #: StampCatalogue.py:395 StampCatalogue.py:709
 msgid "Delete Collection"
-msgstr "Effacer Collection"
+msgstr "Supprimer la collection"
 
 #: StampCatalogue.py:396
 msgid "Delete current collection"
@@ -76,7 +76,7 @@ msgstr "Supprimer la collection en cours"
 
 #: StampCatalogue.py:401
 msgid "Export Mancolist (Excel)"
-msgstr "Exporter Mancoliste (Excel)"
+msgstr "Exporter la mancoliste (Excel)"
 
 #: StampCatalogue.py:402
 msgid "Export missing stamps to Excel"
@@ -100,7 +100,7 @@ msgstr "Ouvrir manuel utilisateur"
 
 #: StampCatalogue.py:419
 msgid "About"
-msgstr "A propos"
+msgstr "À propos"
 
 #: StampCatalogue.py:420 StampCatalogue.py:634
 msgid "About StampCatalogue"
@@ -136,31 +136,31 @@ msgstr "Barre d'outil principale"
 
 #: StampCatalogue.py:475
 msgid "Collection Selection"
-msgstr "Selection de Collection"
+msgstr "Sélection de la collection"
 
 #: StampCatalogue.py:478
 msgid "Active Collection:"
-msgstr "Collection Active:"
+msgstr "Collection active :"
 
 #: StampCatalogue.py:487
 msgid "Catalogue Filters"
-msgstr "Filtres du Catalogue"
+msgstr "Filtres du catalogue"
 
 #: StampCatalogue.py:490
 msgid "Type:"
-msgstr "Type:"
+msgstr "Type :"
 
 #: StampCatalogue.py:495 StampCatalogue.py:550
 msgid "Year:"
-msgstr "Année:"
+msgstr "Année :"
 
 #: StampCatalogue.py:500
 msgid "Catalog N°:"
-msgstr "N° Catalogue:"
+msgstr "N° Catalogue :"
 
 #: StampCatalogue.py:502
 msgid "e.g. 154..."
-msgstr "e.g. 154..."
+msgstr "e.g. 154…"
 
 #: StampCatalogue.py:516 StampCatalogue.py:1022
 msgid "Yvert N°"
@@ -184,7 +184,7 @@ msgstr "Description"
 
 #: StampCatalogue.py:521 StampCatalogue.py:1027
 msgid "Status"
-msgstr "Etat"
+msgstr "Statut"
 
 #: StampCatalogue.py:534 StampCatalogue.py:961 StampCatalogue.py:1055
 msgid "No Photo Available"
@@ -196,11 +196,11 @@ msgstr "Détails du timbre"
 
 #: StampCatalogue.py:551
 msgid "Yvert N°:"
-msgstr "N° Yvert:"
+msgstr "N° Yvert :"
 
 #: StampCatalogue.py:552
 msgid "Value / Color:"
-msgstr "Valeur / Couleur:"
+msgstr "Valeur / Couleur :"
 
 #: StampCatalogue.py:553
 msgid "Description 1:"
@@ -208,7 +208,7 @@ msgstr "Description 1:"
 
 #: StampCatalogue.py:558
 msgid "Collection Status"
-msgstr "Etat de la Collection"
+msgstr "Statut dans la collection"
 
 #: StampCatalogue.py:563 StampCatalogue.py:775 StampCatalogue.py:815 StampCatalogue.py:968
 msgid "Not Owned"
@@ -244,31 +244,31 @@ msgstr "Sur lettre"
 
 #: StampCatalogue.py:587
 msgid "Status:"
-msgstr "Etat:"
+msgstr "Statut :"
 
 #: StampCatalogue.py:588
 msgid "Condition:"
-msgstr "Etat:"
+msgstr "État :"
 
 #: StampCatalogue.py:589
 msgid "Quantity:"
-msgstr "Quantité:"
+msgstr "Quantité :"
 
 #: StampCatalogue.py:590
 msgid "Purchase Price:"
-msgstr "Prix d'acquisition:"
+msgstr "Prix d'acquisition :"
 
 #: StampCatalogue.py:591
 msgid "Notes:"
-msgstr "Notes:"
+msgstr "Notes :"
 
 #: StampCatalogue.py:593
 msgid "Save to Collection"
-msgstr "Sauvegarder dans Collection"
+msgstr "Enregistrer dans la collection"
 
 #: StampCatalogue.py:618
 msgid "Settings Saved"
-msgstr "Configuration Sauvegardée"
+msgstr "Configuration enregistrée"
 
 #: StampCatalogue.py:619
 msgid ""
@@ -293,18 +293,18 @@ msgid ""
 msgstr ""
 "StampCatalogue v1.2\n"
 "\n"
-"A standalone desktop application designed for philatelists to:\n"
+"A standalone desktop application designed for philatelists to :\n"
 "- Manage multiple stamp collections across different countries.\n"
 "- Browse country-specific stamp catalogues.\n"
 "- Track stamp ownership status, condition, purchase price, and notes.\n"
 "- Export mancolists (missing stamps) directly to Excel.\n"
 "\n"
-"Auteur: Boris du Reau \n"
-"Year: 2026"
+"Auteur : Boris du Reau \n"
+"Year : 2026"
 
 #: StampCatalogue.py:655
 msgid "Could not open manual:"
-msgstr "Impossible d'ouvrir le manuel:"
+msgstr "Impossible d'ouvrir le manuel :"
 
 #: StampCatalogue.py:655 StampCatalogue.py:690 StampCatalogue.py:700
 msgid "Error"
@@ -316,11 +316,11 @@ msgstr "Manuel non trouvé"
 
 #: StampCatalogue.py:660
 msgid "User manual file not found:"
-msgstr "Manuel utilisateur non trouvé:"
+msgstr "Manuel utilisateur non trouvé :"
 
 #: StampCatalogue.py:683
 msgid "No country Databases found in 'Databases/'."
-msgstr "Pas de Base pays trouvée dans 'Databases/'."
+msgstr "Aucune base pays trouvée dans « Databases/ »."
 
 #: StampCatalogue.py:683
 msgid "Warning"
@@ -332,11 +332,11 @@ msgstr "Le nom de la collection ne peut pas etre vide."
 
 #: StampCatalogue.py:700
 msgid "A collection with this name already exists."
-msgstr "Une Collection avec ce nom existe déjà."
+msgstr "Une collection porte déjà ce nom."
 
 #: StampCatalogue.py:710
 msgid "Are you sure you want to delete this collection and all its tracked stamps?"
-msgstr "Etes vous certain que vous voulez effacer cette collection et tous ces timbres suivis"
+msgstr "Êtes-vous certain que vous voulez effacer cette collection et tous ces timbres suivis"
 
 #: StampCatalogue.py:995 StampCatalogue.py:997
 msgid "Missing"
@@ -352,7 +352,7 @@ msgstr "Pas de timbres manquant trouvé pour cette collection."
 
 #: StampCatalogue.py:1009
 msgid "Save Mancolist"
-msgstr "Sauvegarder Mancoliste"
+msgstr "Enregistrer la mancoliste"
 
 #: StampCatalogue.py:1016
 msgid "Mancolist"
@@ -364,7 +364,7 @@ msgstr "Notes"
 
 #: StampCatalogue.py:1047
 msgid "Mancolist exported successfully:\n"
-msgstr "Mancoliste exportée avec succès:\n"
+msgstr "Mancoliste exportée avec succès :\n"
 
 #: StampCatalogue.py:1047
 msgid "Success"
@@ -386,13 +386,13 @@ msgid "Excel Files"
 msgstr "Fichiers Excel"
 
 msgid "Mancolist exported successfully:"
-msgstr "Mancoliste exportée avec succès :"
+msgstr "Mancoliste exportée avec succès :"
 
 msgid "The file could not be written: it is probably open in Excel. Close it and try again, or choose another name."
-msgstr "Le fichier n'a pas pu être écrit : il est probablement ouvert dans Excel. Fermez-le puis réessayez, ou choisissez un autre nom."
+msgstr "Le fichier n'a pas pu être écrit : il est probablement ouvert dans Excel. Fermez-le puis réessayez, ou choisissez un autre nom."
 
 msgid "The file could not be written:"
-msgstr "Le fichier n'a pas pu être écrit :"
+msgstr "Le fichier n'a pas pu être écrit :"
 
 msgid "Database Type"
 msgstr "Type de base"
@@ -404,7 +404,7 @@ msgid "Back Up the Collection"
 msgstr "Sauvegarder la collection"
 
 msgid "Back Up the Collection..."
-msgstr "Sauvegarder la collection..."
+msgstr "Sauvegarder la collection…"
 
 msgid "Save a copy of all your collections"
 msgstr "Enregistrer une copie de toutes vos collections"
@@ -428,7 +428,7 @@ msgid "The backup has been restored."
 msgstr "La sauvegarde a été restaurée."
 
 msgid "Your collections were saved in:"
-msgstr "Vos collections ont été enregistrées dans :"
+msgstr "Vos collections ont été enregistrées dans :"
 
 msgid "This file is not a StampCatalogue collection."
 msgstr "Ce fichier n'est pas une collection StampCatalogue."
@@ -445,13 +445,13 @@ msgid ""
 "\n"
 "The current collections are backed up first."
 msgstr ""
-"Remplacer toutes vos collections actuelles par cette sauvegarde ?\n"
+"Remplacer toutes vos collections actuelles par cette sauvegarde ?\n"
 "{path}\n"
 "\n"
 "Les collections actuelles sont d'abord sauvegardées."
 
 msgid "The catalogue of '{country}' could not be opened:"
-msgstr "Le catalogue « {country} » n'a pas pu être ouvert :"
+msgstr "Le catalogue « {country} » n'a pas pu être ouvert :"
 
 msgid "Collection Statistics"
 msgstr "Statistiques de la collection"
@@ -463,25 +463,25 @@ msgid "Progress by type"
 msgstr "Avancement par type"
 
 msgid "Stamps in the catalogue:"
-msgstr "Timbres du catalogue :"
+msgstr "Timbres du catalogue :"
 
 msgid "Owned:"
-msgstr "Possédés :"
+msgstr "Possédés :"
 
 msgid "Missing:"
-msgstr "Manquants :"
+msgstr "Manquants :"
 
 msgid "Manco (Wanted):"
-msgstr "Manco (recherchés) :"
+msgstr "Manco (recherchés) :"
 
 msgid "Ordered:"
-msgstr "Commandés :"
+msgstr "Commandés :"
 
 msgid "Copies owned (quantity):"
-msgstr "Exemplaires possédés (quantité) :"
+msgstr "Exemplaires possédés (quantité) :"
 
 msgid "Total purchase price:"
-msgstr "Prix d'achat total :"
+msgstr "Prix d'achat total :"
 
 msgid "Progress"
 msgstr "Avancement"
@@ -490,13 +490,13 @@ msgid "{percent} of the catalogue"
 msgstr "{percent} du catalogue"
 
 msgid "Saved stamps no longer in the catalogue:"
-msgstr "Timbres enregistrés absents du catalogue :"
+msgstr "Timbres enregistrés absents du catalogue :"
 
 msgid "(no type)"
 msgstr "(sans type)"
 
 msgid "{condition}:"
-msgstr "{condition} :"
+msgstr "{condition} :"
 
 msgid "{count} stamp(s)"
 msgstr "{count} timbre(s)"
@@ -514,13 +514,13 @@ msgid "PDF Files"
 msgstr "Fichiers PDF"
 
 msgid "Mancolist: {name}"
-msgstr "Mancoliste : {name}"
+msgstr "Mancoliste : {name}"
 
 msgid "The file could not be written: it is probably open in another program. Close it and try again, or choose another name."
-msgstr "Le fichier n'a pas pu être écrit : il est probablement ouvert dans un autre programme. Fermez-le et réessayez, ou choisissez un autre nom."
+msgstr "Le fichier n'a pas pu être écrit : il est probablement ouvert dans un autre programme. Fermez-le et réessayez, ou choisissez un autre nom."
 
 msgid "Export Mancolist (PDF)"
-msgstr "Exporter Mancoliste (PDF)"
+msgstr "Exporter la mancoliste (PDF)"
 
 msgid "Export missing stamps to a printable PDF file"
 msgstr "Exporter les timbres manquants dans un fichier PDF imprimable"
@@ -562,22 +562,22 @@ msgid "Help"
 msgstr "Aide"
 
 msgid "&Edit"
-msgstr "&Edition"
+msgstr "&Édition"
 
 msgid "Edit"
-msgstr "Edition"
+msgstr "Édition"
 
 msgid "Are you sure you want to delete the collection \"{name}\" ({country}) and all its tracked stamps?"
-msgstr "Voulez-vous vraiment supprimer la collection « {name} » ({country}) et tous les timbres qu'elle suit ?"
+msgstr "Voulez-vous vraiment supprimer la collection « {name} » ({country}) et tous les timbres qu'elle suit ?"
 
 msgid "Catalogue: {name}"
-msgstr "Catalogue: {name}"
+msgstr "Catalogue : {name}"
 
 msgid "Change the name of the current collection"
 msgstr "Changer le nom de la collection courante"
 
 msgid "Currency:"
-msgstr "Devise:"
+msgstr "Devise :"
 
 msgid "Description 1"
 msgstr "Description 1"
@@ -589,10 +589,10 @@ msgid "Mark the Selection as"
 msgstr "Marquer la sélection comme"
 
 msgid "New name of the collection:"
-msgstr "Nouveau nom de la collection:"
+msgstr "Nouveau nom de la collection :"
 
 msgid "N° or text of the descriptions..."
-msgstr "N° ou texte des descriptions..."
+msgstr "N° ou texte des descriptions…"
 
 msgid "Redo"
 msgstr "Rétablir"
@@ -604,7 +604,7 @@ msgid "Rename the Collection"
 msgstr "Renommer la collection"
 
 msgid "Rename the Collection..."
-msgstr "Renommer la collection..."
+msgstr "Renommer la collection…"
 
 msgid "Save"
 msgstr "Enregistrer"
@@ -613,7 +613,7 @@ msgid "Save to the {count} Selected Stamps"
 msgstr "Enregistrer pour les {count} timbres sélectionnés"
 
 msgid "Search:"
-msgstr "Recherche:"
+msgstr "Recherche :"
 
 msgid "Select All"
 msgstr "Tout sélectionner"
@@ -625,20 +625,20 @@ msgid "Sub-N°"
 msgstr "Sous-N°"
 
 msgid "Sub-N°:"
-msgstr "Sous-N°:"
+msgstr "Sous-N° :"
 
 msgid "Description:"
-msgstr "Description:"
+msgstr "Description :"
 
 msgid ""
 "The changes made to {what} have not been saved to the collection.\n"
 "Do you want to save them?"
 msgstr ""
 "Les modifications en cours ({what}) n'ont pas été enregistrées dans la collection.\n"
-"Voulez-vous les enregistrer ?"
+"Voulez-vous les enregistrer ?"
 
 msgid "The collection could not be saved:"
-msgstr "La collection n'a pas pu être enregistrée :"
+msgstr "La collection n'a pas pu être enregistrée :"
 
 msgid "Undo"
 msgstr "Annuler"
@@ -668,4 +668,19 @@ msgid "{count} stamp(s), {owned} owned"
 msgstr "{count} timbre(s), {owned} possédé(s)"
 
 msgid "{count} stamps selected: the status and the condition are saved for each of them (quantity, price and notes are kept)."
-msgstr "{count} timbres sélectionnés : seuls l'état et la condition seront modifiés."
+msgstr "{count} timbres sélectionnés : seuls l'état et la condition seront modifiés."
+
+msgid "SQLite and Access Versions"
+msgstr "Versions SQLite et Access"
+
+msgid "The SQLite (.db) and Access (.mdb) versions of these countries are different:"
+msgstr "Les versions SQLite (.db) et Access (.mdb) de ces pays sont différentes :"
+
+msgid "{country}: {newer} modified on {date}, {older} not updated"
+msgstr "{country} : {newer} modifié le {date}, {older} non mis à jour"
+
+msgid "In StampDatabase, open the most recent version and use File > Convert to SQLite / Synchronise (or Convert to Access / Synchronise) to update the other one."
+msgstr "Dans StampDatabase, ouvrez la version la plus récente et utilisez Fichier > Convertir en SQLite / synchroniser (ou Convertir en Access / synchroniser) pour mettre l'autre à jour."
+
+msgid "Do not warn again for these versions"
+msgstr "Ne plus avertir pour ces versions"

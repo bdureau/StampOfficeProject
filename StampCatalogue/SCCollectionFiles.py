@@ -23,7 +23,7 @@ import sqlite3
 from datetime import date
 from pathlib import Path
 
-from ErrorHandler import user_data_dir
+from StampOfficeCommon.ErrorHandler import user_data_dir
 
 COLLECTION_FILE = "collections.db"
 BACKUP_PREFIX = "collections-"

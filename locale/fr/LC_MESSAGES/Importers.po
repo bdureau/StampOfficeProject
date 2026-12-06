@@ -8,7 +8,7 @@ msgid "JUSTIFIED paragraphs imported left-aligned."
 msgstr "Paragraphes JUSTIFIED importés alignés à gauche."
 
 msgid "NO_FRAME ignored: the boxes are always framed."
-msgstr "NO_FRAME ignoré : les cases sont toujours encadrées."
+msgstr "NO_FRAME ignoré : les cases sont toujours encadrées."
 
 msgid "Horizontal offset of STAMP_HEADING ignored."
 msgstr "Décalage horizontal des STAMP_HEADING ignoré."
@@ -26,13 +26,13 @@ msgid "The rotation of PAGE_ADD_BOX is not kept when saving."
 msgstr "La rotation des PAGE_ADD_BOX n'est pas conservée à l'enregistrement."
 
 msgid "Paper size {w}x{h} mm not supported: A4 used."
-msgstr "Format {w}x{h} mm non géré : A4 utilisé."
+msgstr "Format {w}x{h} mm non géré : A4 utilisé."
 
 msgid "{page}: “{text}” does not match the box drawn ({w}x{h} mm): the measured size is used."
-msgstr "{page} : « {text} » ne correspond pas à la case dessinée ({w}x{h} mm) — taille mesurée utilisée."
+msgstr "{page} : « {text} » ne correspond pas à la case dessinée ({w}x{h} mm) — taille mesurée utilisée."
 
 msgid "Unreadable picture in a group."
 msgstr "Image non lisible dans un groupe."
 
 msgid "{page}: the page is too full, some texts overlap (adjust them by hand)."
-msgstr "{page} : page trop chargée, des textes se chevauchent (à ajuster à la main)."
+msgstr "{page} : page trop chargée, des textes se chevauchent (à ajuster à la main)."

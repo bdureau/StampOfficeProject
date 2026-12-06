@@ -13,7 +13,7 @@ Date: 2026-10-31
 """
 import configparser
 
-import ConfigFile
+from StampOfficeCommon import ConfigFile
 import sys
 from pathlib import Path
 

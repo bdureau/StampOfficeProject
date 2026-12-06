@@ -30,10 +30,8 @@ TYPE_COLUMN = COLUMN_FIELDS.index(F_TYPE)
 RecordRole = Qt.ItemDataRole.UserRole
 
 
-def natural_key(text: str):
-    """'2' before '10', '12a' after '12' when sorting a column."""
-    return [(0, int(part), "") if part.isdigit() else (1, 0, part.lower())
-            for part in re.split(r"(\d+)", text or "") if part]
+# Natural sort shared by the suite ('2' before '10'): StampOfficeCommon/Catalogue.py
+from StampOfficeCommon.Catalogue import natural_key  # noqa: E402
 
 
 class StampTableModel(QAbstractTableModel):

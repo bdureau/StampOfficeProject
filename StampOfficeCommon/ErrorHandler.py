@@ -2,7 +2,7 @@
 Error Handler
 -------------
 Global handler for unexpected Python errors, shared by all the applications of
-the suite (the same file is present in each application folder).
+the suite (single copy in StampOfficeCommon).
 
 Without it, PyQt6 stops the whole program (qFatal) as soon as an exception is
 not caught inside a menu action or a button: the user loses the unsaved work and

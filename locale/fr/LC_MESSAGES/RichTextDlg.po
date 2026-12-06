@@ -16,7 +16,7 @@ msgstr ""
 
 #: RichTextDlg.py:28
 msgid "Rich Text Editor"
-msgstr "Editeur de texte Riche"
+msgstr "Éditeur de texte riche"
 
 #: RichTextDlg.py:46
 msgid "Font Family"
@@ -24,7 +24,7 @@ msgstr "Police"
 
 #: RichTextDlg.py:54
 msgid "Font Size"
-msgstr "Taille Police"
+msgstr "Taille de police"
 
 #: RichTextDlg.py:60
 msgid "B"
@@ -60,7 +60,7 @@ msgstr "Gauche"
 
 #: RichTextDlg.py:93
 msgid "Align Left"
-msgstr "Aligner à Gauche"
+msgstr "Aligner à gauche"
 
 #: RichTextDlg.py:98 RichTextDlg.py:99
 msgid "Center"
@@ -72,7 +72,7 @@ msgstr "Droite"
 
 #: RichTextDlg.py:105
 msgid "Align Right"
-msgstr "Aligner à Droite"
+msgstr "Aligner à droite"
 
 #: RichTextDlg.py:110 RichTextDlg.py:111
 msgid "Justify"

@@ -41,7 +41,8 @@ import gzip
 from TextDlg import TextDlg
 
 from AppLanguage import get_language, set_language, translator
-from SuiteIcons import suite_icon, TOOLBAR_SIZE
+from StampOfficeCommon.SuiteIcons import suite_icon, TOOLBAR_SIZE
+from StampOfficeCommon import CatalogueSync
 from PyQt6.QtGui import QAction, QActionGroup, QIcon, QKeySequence, QDesktopServices
 from PyQt6.QtCore import QUrl, QTimer
 
@@ -154,6 +155,8 @@ class Window(QMainWindow):
         self._setupAutosave()
         # Offer to restore a recovery copy once the window is displayed
         QTimer.singleShot(0, self._checkAutosaveRecovery)
+        # .db and .mdb versions of a country that differ: said once the window is shown
+        QTimer.singleShot(800, self._warnCatalogueVersions)
 
     def is_modified(self) -> bool:
         """
@@ -362,7 +365,7 @@ class Window(QMainWindow):
     def changeLanguageFromMenu(self, lang: str):
         """Save the language chosen in the menu and apply it immediately."""
         from SAAppPaths import read_config, write_config
-        import ConfigFile
+        from StampOfficeCommon import ConfigFile
         parser = read_config()
         if not parser.has_section(ConfigFile.SECTION):
             parser.add_section(ConfigFile.SECTION)
@@ -2030,6 +2033,11 @@ class Window(QMainWindow):
             self.statusBar().showMessage(_("Recovery copy saved"), 3000)
         except OSError as e:
             self.statusBar().showMessage(_("Automatic save failed:") + f" {e}", 6000)
+
+    def _warnCatalogueVersions(self):
+        """The .db and .mdb versions of a country differ: say it (see CatalogueSync)."""
+        from SAAppPaths import get_db_dir
+        CatalogueSync.warn_at_start(self, get_db_dir(), _)
 
     def _checkAutosaveRecovery(self):
         """At startup, offer to restore the recovery copies left by a crash."""

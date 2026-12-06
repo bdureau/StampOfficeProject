@@ -10,7 +10,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=utf-8\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: pygettext.py 1.5\n"
 
@@ -344,3 +344,263 @@ msgstr ""
 msgid "StampPhoto Manual"
 msgstr ""
 
+
+msgid "&Tools"
+msgstr ""
+
+msgid "&View"
+msgstr ""
+
+msgid "Actual Size (100 %)"
+msgstr ""
+
+msgid "All"
+msgstr ""
+
+msgid "Angle added to the automatic straightening, for this picture"
+msgstr ""
+
+msgid "Angle found: {angle} degrees"
+msgstr ""
+
+msgid "Auto"
+msgstr ""
+
+msgid "Cancel the rotation and the angle correction of this picture"
+msgstr ""
+
+msgid "Choose the new colour of the support"
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "Colour of the support"
+msgstr ""
+
+msgid "Colour of the support:"
+msgstr ""
+
+msgid "Copied: {name}"
+msgstr ""
+
+msgid "Correction:"
+msgstr ""
+
+msgid "Country database:"
+msgstr ""
+
+msgid "Crop at the edge of the teeth"
+msgstr ""
+
+msgid "Description"
+msgstr ""
+
+msgid "Description 1"
+msgstr ""
+
+msgid "Destination Folder"
+msgstr ""
+
+msgid "Difference with the colour of the support above which a pixel belongs to the stamp (Auto: computed for each picture)"
+msgstr ""
+
+msgid "Double click: copy the expected file name"
+msgstr ""
+
+msgid "Expected file name"
+msgstr ""
+
+msgid "Export to Excel..."
+msgstr ""
+
+msgid "Exported: {path}"
+msgstr ""
+
+msgid "First Picture"
+msgstr ""
+
+msgid "Fit"
+msgstr ""
+
+msgid "Fit to Window"
+msgstr ""
+
+msgid "Last Picture"
+msgstr ""
+
+msgid "Margin:"
+msgstr ""
+
+msgid "Next Picture"
+msgstr ""
+
+msgid "No country database found in:"
+msgstr ""
+
+msgid "Open the Photos Folder"
+msgstr ""
+
+msgid "Photos looked for in:"
+msgstr ""
+
+msgid "Pixels of the original picture kept around the teeth"
+msgstr ""
+
+msgid "Preparing the conversion of {n} picture(s)..."
+msgstr ""
+
+msgid "Preparing the conversion..."
+msgstr ""
+
+msgid "Previous Picture"
+msgstr ""
+
+msgid "Read the Folder Again"
+msgstr ""
+
+msgid "Reset this picture"
+msgstr ""
+
+msgid "Retouching"
+msgstr ""
+
+msgid "Rotate:"
+msgstr ""
+
+msgid "Show the retouching in the preview"
+msgstr ""
+
+msgid "Stamp not found on its support in {n} picture(s): converted without straightening, crop or new colour of the support:"
+msgstr ""
+
+msgid "Stamp not found on its support: straightening, crop and colour of the support are not applied. Try another tolerance."
+msgstr ""
+
+msgid "Stamps Without Photo"
+msgstr ""
+
+msgid "Stamps Without Photo..."
+msgstr ""
+
+msgid "Stamps without photo"
+msgstr ""
+
+msgid "Stamps without photo: {country}"
+msgstr ""
+
+msgid "Straighten automatically"
+msgstr ""
+
+msgid "Sub-N°"
+msgstr ""
+
+msgid "The database could not be read:"
+msgstr ""
+
+msgid ""
+"The destination folder is the source folder.\n"
+"\n"
+"The converted files will be added to your pictures, and a later conversion of all the pictures would convert them again (names ending with _low_low...).\n"
+"\n"
+"Convert into the source folder anyway?"
+msgstr ""
+
+msgid "The file could not be written: it is probably open in Excel."
+msgstr ""
+
+msgid "The openpyxl module is needed to write Excel files."
+msgstr ""
+
+msgid "Tolerance:"
+msgstr ""
+
+msgid "Turn this picture to the left"
+msgstr ""
+
+msgid "Turn this picture to the right"
+msgstr ""
+
+msgid "Turned by {deg} degrees"
+msgstr ""
+
+msgid "Type"
+msgstr ""
+
+msgid "Type:"
+msgstr ""
+
+msgid "Value / Color"
+msgstr ""
+
+msgid "Wheel: zoom. Drag: move. Double click: 100 % / fit."
+msgstr ""
+
+msgid "Year"
+msgstr ""
+
+msgid "Yvert N°"
+msgstr ""
+
+msgid "Zoom In"
+msgstr ""
+
+msgid "Zoom Out"
+msgstr ""
+
+msgid "{missing} stamp(s) without photo out of {total} ({percent:.1f} %)"
+msgstr ""
+
+msgid "{n} picture(s) in the folder."
+msgstr ""
+
+msgid "Excel Files"
+msgstr ""
+
+msgid "Without photo"
+msgstr ""
+
+msgid "Colour of the Support of All the Pictures..."
+msgstr ""
+
+msgid "Colour of the Support of All the Pictures"
+msgstr ""
+
+msgid "Choose a destination folder other than the source folder: the original pictures must not be replaced."
+msgstr ""
+
+msgid "The support of the stamps (black or greyish card...) is replaced by the same colour in every picture. The pictures keep their size; the originals are not modified."
+msgstr ""
+
+msgid "New colour of the support:"
+msgstr ""
+
+msgid "Pictures"
+msgstr ""
+
+msgid "All the pictures of the folder ({n})"
+msgstr ""
+
+msgid "The selected pictures ({n})"
+msgstr ""
+
+msgid "Files written"
+msgstr ""
+
+msgid "Same name and same format as the original (TIFF stays TIFF)"
+msgstr ""
+
+msgid "Same name, JPG format"
+msgstr ""
+
+msgid "Destination folder:"
+msgstr ""
+
+msgid "Convert"
+msgstr ""
+
+msgid "No dark support around the stamp (photo already cropped?): the picture is left as it is."
+msgstr ""
+
+msgid "Several stamps or a booklet pane, not one stamp on a support: the picture is left as it is."
+msgstr ""

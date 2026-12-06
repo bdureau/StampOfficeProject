@@ -15,9 +15,7 @@ Author: Boris du Reau
 Date: 2026-10-31
 """
 
-import re
 import sqlite3
-from functools import lru_cache
 from pathlib import Path
 
 from SCAppLanguage import _, translations_in_all_languages
@@ -70,75 +68,13 @@ def _legacy_map(labels) -> dict:
 
 
 # ----------------------------------------------------------------------------
-# Country catalogues: SQLite (.db) or Microsoft Access (.mdb / .accdb)
+# Country catalogues: SQLite (.db) or Microsoft Access (.mdb / .accdb).
+# Connections, bracketed names and catalogue order: shared by the suite
+# (StampOfficeCommon/Catalogue.py).
 # ----------------------------------------------------------------------------
-ACCESS_EXTENSIONS = (".mdb", ".accdb")
-
-
-def catalogue_extensions(db_type: str):
-    return ACCESS_EXTENSIONS if str(db_type).lower() == "access" else (".db",)
-
-
-def catalogue_path(db_dir: Path, country: str, db_type: str = "sqlite"):
-    """File of a country catalogue for the database type, or None."""
-    for ext in catalogue_extensions(db_type):
-        path = Path(db_dir) / f"{country}{ext}"
-        if path.is_file():
-            return path
-    return None
-
-
-def access_available() -> bool:
-    """True when pyodbc and the Microsoft Access ODBC driver are installed."""
-    try:
-        import pyodbc
-        return any("Microsoft Access Driver" in d for d in pyodbc.drivers())
-    except Exception:   # noqa: BLE001 - pyodbc missing or broken
-        return False
-
-
-def open_catalogue(db_dir: Path, country: str, db_type: str = "sqlite"):
-    """Read-only connection to a country catalogue (SQLite or Access)."""
-    path = catalogue_path(db_dir, country, db_type)
-    if path is None:
-        raise FileNotFoundError(f"{country}: " + ", ".join(catalogue_extensions(db_type)))
-    if path.suffix.lower() in ACCESS_EXTENSIONS:
-        import pyodbc
-        return pyodbc.connect(f"Driver={{Microsoft Access Driver (*.mdb, *.accdb)}};"
-                              f"DBQ={path};ReadOnly=1;")
-    return sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
-
-
-@lru_cache(maxsize=65536)
-def _natural_key(text: str):
-    return tuple((0, int(part), "") if part.isdigit() else (1, 0, part.lower())
-                 for part in re.split(r"(\d+)", text) if part)
-
-
-def natural_key(text):
-    """'2' before '10', 'A 12' after 'A 2' when sorting catalogue numbers."""
-    return _natural_key(str(text if text is not None else ""))
-
-
-def _number_or_none(value):
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return None
-
-
-def catalogue_order(sequence, ascii_seq, nbr, sub_nbr=None):
-    """Sort key of the catalogue order: the sequence computed by StampDatabase,
-    then the number in natural order. Records without a sequence come last
-    (instead of first, as SQL sorts NULL values), and the same order is
-    obtained with SQLite and with Access."""
-    seq = _number_or_none(sequence)
-    return (seq is None, seq if seq is not None else 0.0, str(ascii_seq or ""),
-            natural_key(nbr), natural_key("" if sub_nbr in (None, "None") else sub_nbr))
-
-
-def has_sub_number(sub_nbr) -> bool:
-    return str(sub_nbr if sub_nbr is not None else "").strip() not in ("", "None")
+from StampOfficeCommon.Catalogue import (   # noqa: E402 - re-exported for StampCatalogue.py
+    ACCESS_EXTENSIONS, catalogue_extensions, catalogue_path, access_available, open_catalogue,
+    natural_key, catalogue_order, has_sub_number, read_db_info, origin_of)
 
 
 def number_to_key_map(conn) -> dict:
@@ -418,49 +354,14 @@ class CountryCatalogueDB:
         self.origin = self._find_origin()
 
     # --- description of the catalogue ------------------------------------
-    def _table_names(self):
-        try:
-            if isinstance(self.conn, sqlite3.Connection):
-                return {r[0].lower() for r in
-                        self.conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-            return {r.table_name.lower() for r in self.conn.cursor().tables(tableType="TABLE")}
-        except Exception:   # noqa: BLE001 - driver without the list of tables
-            return set()
-
     def _read_info(self) -> dict:
         """First row of db_info ({'Country': ..., 'Language': ...}), {} if none."""
-        if "db_info" not in self._table_names():
-            return {}
-        try:
-            cur = self.conn.cursor()
-            cur.execute("SELECT * FROM [db_info]")
-            row = cur.fetchone()
-            if not row:
-                return {}
-            return {d[0]: ("" if v is None else str(v)) for d, v in zip(cur.description, row)}
-        except Exception:   # noqa: BLE001
-            return {}
+        return read_db_info(self.conn)
 
     def _find_origin(self):
         """Original catalogue of a catalogue translated by StampDatabase
-        (France_en -> France), or None. Taken from translation_info, else from the name."""
-        candidates = []
-        if "translation_info" in self._table_names():
-            try:
-                cur = self.conn.cursor()
-                cur.execute("SELECT [origin] FROM [translation_info]")
-                row = cur.fetchone()
-                if row and row[0]:
-                    candidates.append(str(row[0]))
-            except Exception:   # noqa: BLE001
-                pass
-        m = re.fullmatch(r"(.+)_([a-z]{2})", self.country)
-        if m:
-            candidates.append(m.group(1))
-        for origin in candidates:
-            if origin != self.country and catalogue_path(self.db_dir, origin, self.db_type) is not None:
-                return origin
-        return None
+        (France_en -> France), or None."""
+        return origin_of(self.conn, self.country, self.db_dir, self.db_type)
 
     def display_country(self) -> str:
         """Country shown for the collection: db_info.Country, else the catalogue name."""

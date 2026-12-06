@@ -39,8 +39,8 @@ class Column:
         self.choices, self.choices_editable, self.width = choices, choices_editable, width
 
 
-def natural_key(text: str):
-    return [(0, int(p), "") if p.isdigit() else (1, 0, p.lower()) for p in re.split(r"(\d+)", text or "") if p]
+# Natural sort shared by the suite ('2' before '10'): StampOfficeCommon/Catalogue.py
+from StampOfficeCommon.Catalogue import natural_key  # noqa: E402
 
 
 # ----------------------------------------------------------------------

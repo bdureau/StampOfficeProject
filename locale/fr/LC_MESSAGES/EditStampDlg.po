@@ -22,11 +22,11 @@ msgstr "Modifier timbre"
 
 #: EditStampDlg.py:56
 msgid "&Change image ..."
-msgstr "&Changer image..."
+msgstr "&Changer image…"
 
 #: EditStampDlg.py:77
 msgid "Title:"
-msgstr "Titre:"
+msgstr "Titre :"
 
 #: EditStampDlg.py:78
 msgid "Nbr"

@@ -20,11 +20,11 @@ msgstr "Configuration de l'application"
 
 #: StampDatabaseConfig.py:90
 msgid "Language:"
-msgstr "Langue:"
+msgstr "Langue :"
 
 #: StampDatabaseConfig.py:91
 msgid "Database Type:"
-msgstr "Type de Base:"
+msgstr "Type de base :"
 
 #: StampDatabaseConfig.py:98
 msgid "OK"

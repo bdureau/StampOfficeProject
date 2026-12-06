@@ -34,7 +34,7 @@ msgid ""
 "Do you want to save your changes before proceeding?"
 msgstr ""
 "Cet album '{album}' a été modifié.\n"
-"Voulez vous sauvegarder vos changements avant de continuer?"
+"Voulez vous sauvegarder vos changements avant de continuer ?"
 
 #: MainWindow.py:181 MainWindow.py:445
 msgid "&Save"
@@ -102,19 +102,19 @@ msgstr "&Ouvrir…"
 
 #: MainWindow.py:208
 msgid "&Print all pages..."
-msgstr "&Imprimer toutes les pages..."
+msgstr "&Imprimer toutes les pages…"
 
 #: MainWindow.py:215
 msgid "&Print preview all pages..."
-msgstr "Apperçu impression toutes les pages..."
+msgstr "Apperçu impression toutes les pages…"
 
 #: MainWindow.py:182
 msgid "&Print preview current page..."
-msgstr "Apperçu impression page courante..."
+msgstr "Apperçu impression page courante…"
 
 #: MainWindow.py:222
 msgid "&Print current to PDF..."
-msgstr "Convertir page courante en PDF ..."
+msgstr "Convertir la page courante en PDF…"
 
 #: MainWindow.py:229
 msgid "&Exit"
@@ -134,27 +134,27 @@ msgstr "Couper"
 
 #: MainWindow.py:252
 msgid "New Stamp ..."
-msgstr "Nouveau timbre ..."
+msgstr "Nouveau timbre…"
 
 #: MainWindow.py:401
 msgid "New Custom Stamp ..."
-msgstr "Nouveau timbre perso..."
+msgstr "Nouveau timbre perso…"
 
 #: MainWindow.py:253
 msgid "Edit Current Stamp ..."
-msgstr "Modifier timbre ..."
+msgstr "Modifier timbre…"
 
 #: MainWindow.py:256
 msgid "New Page ..."
-msgstr "Nouvelle Page ..."
+msgstr "Nouvelle page…"
 
 #: MainWindow.py:261
 msgid "Delete Page ..."
-msgstr "Effacer page ..."
+msgstr "Effacer page…"
 
 #: MainWindow.py:239
 msgid "Delete Page Objects..."
-msgstr "Effacer objets page... "
+msgstr "Effacer objets page… "
 
 #: MainWindow.py:266
 msgid "Grid on/off"
@@ -162,19 +162,19 @@ msgstr "Grille"
 
 #: MainWindow.py:263
 msgid "Delete Album ..."
-msgstr "Effacer Album ..."
+msgstr "Effacer l'album…"
 
 #: MainWindow.py:272
 msgid "New text ..."
-msgstr "Nouveau texte ..."
+msgstr "Nouveau texte…"
 
 #: MainWindow.py:336
 msgid "New Rich Text ..."
-msgstr "Nouveau texte riche..."
+msgstr "Nouveau texte riche…"
 
 #: MainWindow.py:277
 msgid "New Image ..."
-msgstr "Nouvelle image ..."
+msgstr "Nouvelle image…"
 
 #: MainWindow.py:282
 msgid "New copyright"
@@ -186,7 +186,7 @@ msgstr "Nouveau copyright sur toutes les pages"
 
 #: MainWindow.py:436
 msgid "Current album info..."
-msgstr "Info album en cours..."
+msgstr "Info album en cours…"
 
 #: MainWindow.py:287
 msgid "New Page border"
@@ -250,7 +250,7 @@ msgstr "Manuel"
 
 #: MainWindow.py:345
 msgid "&About"
-msgstr "&A propos"
+msgstr "&À propos"
 
 #: MainWindow.py:370
 msgid "&Undo"
@@ -270,7 +270,7 @@ msgstr "Tout &sélectionner"
 
 #: MainWindow.py:463
 msgid "Thundnails..."
-msgstr "Mosaic..."
+msgstr "Mosaic…"
 
 #: MainWindow.py:470
 msgid "Change current page border"
@@ -282,23 +282,23 @@ msgstr "Changer la bordure sur toutes les pages"
 
 #: MainWindow.py:481
 msgid "Import AlbumEasy..."
-msgstr "Importer AlbumEasy..."
+msgstr "Importer AlbumEasy…"
 
 #: MainWindow.py:517
 msgid "Current page setup..."
-msgstr "Config page courante..."
+msgstr "Config page courante…"
 
 #: MainWindow.py:521
 msgid "New Rich Text Stamp ..."
-msgstr "Nouveau timbre enrichi..."
+msgstr "Nouveau timbre enrichi…"
 
 #: MainWindow.py:525
 msgid "New Catalog Rich Text Stamp..."
-msgstr "Créer un timbre enrichi à partir du catalogue...."
+msgstr "Créer un timbre enrichi à partir du catalogue.…"
 
 #: MainWindow.py:472
 msgid "Are you sure you want to exit the application?"
-msgstr "Etes vous certains de vouloir quitter l'application?"
+msgstr "Êtes-vous certains de vouloir quitter l'application ?"
 
 #: MainWindow.py:578
 msgid "&Yes"
@@ -310,7 +310,7 @@ msgstr "&Non"
 
 #: MainWindow.py:681
 msgid "Album:"
-msgstr "Album:"
+msgstr "Album :"
 
 #: MainWindow.py:472
 msgid "Exit"
@@ -322,7 +322,7 @@ msgstr "Effacer les guides"
 
 #: MainWindow.py:550
 msgid "Are you sure you want clear the current page?"
-msgstr "Etes vous certain de vouloir effacer la page courante?"
+msgstr "Êtes-vous certain de vouloir effacer la page courante ?"
 
 #: MainWindow.py:550
 msgid "Delete all objects"
@@ -330,7 +330,7 @@ msgstr "Effacer tous les objets"
 
 #: MainWindow.py:560
 msgid "Are you sure you want to delete the current page?"
-msgstr "Etes vous certain de vouloir supprimer la page courante?"
+msgstr "Êtes-vous certain de vouloir supprimer la page courante ?"
 
 #: MainWindow.py:560
 msgid "Delete current page"
@@ -338,7 +338,7 @@ msgstr "Supprimer page courante"
 
 #: MainWindow.py:586
 msgid "Are you sure you want to delete the entire album?"
-msgstr "Etes vous certain de vouloir effacer l'album?"
+msgstr "Êtes-vous certain de vouloir effacer l'album ?"
 
 #: MainWindow.py:586
 msgid "Delete album"
@@ -346,7 +346,7 @@ msgstr "Effacer album"
 
 #: MainWindow.py:452
 msgid "Are you sure you want to delete all the pages?"
-msgstr "Etes vous certain d'effacer toutes les pages?"
+msgstr "Êtes-vous certain d'effacer toutes les pages ?"
 
 #: MainWindow.py:618 MainWindow.py:677
 msgid "Delete all pages"
@@ -386,11 +386,11 @@ msgstr "Aide"
 
 #: MainWindow.py:1402
 msgid "Help file not found:"
-msgstr "Fichier d'aide non trouvé:"
+msgstr "Fichier d'aide non trouvé :"
 
 #: MainWindow.py:1036
 msgid "Are you sure you want to delete those objects?"
-msgstr "Etes vous certains de vouloir effacer tous les objets selectionnés?"
+msgstr "Êtes-vous certains de vouloir effacer tous les objets selectionnés ?"
 
 #: MainWindow.py:1273
 msgid "Delete Object"
@@ -413,7 +413,7 @@ msgid ""
 "Do you want to replace the actual album ?\n"
 "(Choose 'No' to append it)"
 msgstr ""
-"Voulez vous remplacer l'album courant ?\n"
+"Voulez vous remplacer l'album courant ?\n"
 "(Choisir 'Non' pour l'ajouter)"
 
 #: MainWindow.py:890
@@ -434,7 +434,7 @@ msgstr "Erreur d'importation"
 
 #: MainWindow.py:2305
 msgid "An error occurred:"
-msgstr "Une erreur est apparue:"
+msgstr "Une erreur est apparue :"
 
 msgid "Recent albums"
 msgstr "Albums récents"
@@ -470,10 +470,10 @@ msgid "(empty)"
 msgstr "(vide)"
 
 msgid "Images not found:"
-msgstr "Images introuvables :"
+msgstr "Images introuvables :"
 
 msgid "Ignored commands:"
-msgstr "Commandes ignorées :"
+msgstr "Commandes ignorées :"
 
 msgid "Save Error"
 msgstr "Erreur d'enregistrement"
@@ -485,7 +485,7 @@ msgid "&Delete"
 msgstr "&Supprimer"
 
 msgid "This album no longer exists:"
-msgstr "Cet album n'existe plus :"
+msgstr "Cet album n'existe plus :"
 
 msgid "{pages} page(s) and {stamps} stamp(s) imported."
 msgstr "{pages} page(s) et {stamps} timbre(s) importé(s)."
@@ -493,12 +493,10 @@ msgstr "{pages} page(s) et {stamps} timbre(s) importé(s)."
 msgid ""
 "The 'olefile' module is required:\n"
 "pip install olefile"
-msgstr ""
-"Le module 'olefile' est nécessaire :\n"
-"pip install olefile"
+msgstr "Le module 'olefile' est nécessaire :\npip install olefile"
 
 msgid "Automatic save failed:"
-msgstr "Échec de la sauvegarde automatique :"
+msgstr "Échec de la sauvegarde automatique :"
 
 msgid ""
 "Stamp Album did not close normally.\n"
@@ -507,9 +505,9 @@ msgid ""
 "Do you want to restore it?"
 msgstr ""
 "Stamp Album ne s'est pas fermé normalement.\n"
-"Une copie de secours de « {album} » datée du {date} a été trouvée.\n"
+"Une copie de secours de « {album} » datée du {date} a été trouvée.\n"
 "\n"
-"Voulez-vous la restaurer ?"
+"Voulez-vous la restaurer ?"
 
 msgid "{n} stamp(s) without image."
 msgstr "{n} timbre(s) sans image."
@@ -521,31 +519,31 @@ msgid "Paste"
 msgstr "Coller"
 
 msgid "The album could not be read completely. It may be damaged:"
-msgstr "L'album n'a pas pu être lu entièrement. Il est peut-être endommagé :"
+msgstr "L'album n'a pas pu être lu entièrement. Il est peut-être endommagé :"
 
 msgid "The pages that could be read are displayed. Use 'Save As' to keep them under another name: the original file has not been modified."
-msgstr "Les pages lisibles sont affichées. Utilisez « Enregistrer sous » pour les conserver sous un autre nom : le fichier d'origine n'a pas été modifié."
+msgstr "Les pages lisibles sont affichées. Utilisez « Enregistrer sous » pour les conserver sous un autre nom : le fichier d'origine n'a pas été modifié."
 
 msgid "Open the PDF"
 msgstr "Ouvrir le PDF"
 
 msgid "The PDF file could not be written:"
-msgstr "Le fichier PDF n'a pas pu être écrit :"
+msgstr "Le fichier PDF n'a pas pu être écrit :"
 
 msgid "Also move the file '{name}' to the recycle bin"
-msgstr "Mettre aussi le fichier « {name} » à la corbeille"
+msgstr "Mettre aussi le fichier « {name} » à la corbeille"
 
 msgid "The file could not be moved to the recycle bin:"
-msgstr "Le fichier n'a pas pu être mis à la corbeille :"
+msgstr "Le fichier n'a pas pu être mis à la corbeille :"
 
 msgid "{n} page(s) saved in the PDF file:"
-msgstr "{n} page(s) enregistrée(s) dans le fichier PDF :"
+msgstr "{n} page(s) enregistrée(s) dans le fichier PDF :"
 
 msgid "Letter"
 msgstr "Lettre US"
 
 msgid "Zoom: {percent}%"
-msgstr "Zoom : {percent} %"
+msgstr "Zoom : {percent} %"
 
 msgid "&Configuration"
 msgstr "&Configuration"
@@ -671,4 +669,19 @@ msgid "Settings"
 msgstr "Paramètres"
 
 msgid "The settings could not be saved:"
-msgstr "Les réglages n'ont pas pu être enregistrés :"
+msgstr "Les réglages n'ont pas pu être enregistrés :"
+
+msgid "SQLite and Access Versions"
+msgstr "Versions SQLite et Access"
+
+msgid "The SQLite (.db) and Access (.mdb) versions of these countries are different:"
+msgstr "Les versions SQLite (.db) et Access (.mdb) de ces pays sont différentes :"
+
+msgid "{country}: {newer} modified on {date}, {older} not updated"
+msgstr "{country} : {newer} modifié le {date}, {older} non mis à jour"
+
+msgid "In StampDatabase, open the most recent version and use File > Convert to SQLite / Synchronise (or Convert to Access / Synchronise) to update the other one."
+msgstr "Dans StampDatabase, ouvrez la version la plus récente et utilisez Fichier > Convertir en SQLite / synchroniser (ou Convertir en Access / synchroniser) pour mettre l'autre à jour."
+
+msgid "Do not warn again for these versions"
+msgstr "Ne plus avertir pour ces versions"

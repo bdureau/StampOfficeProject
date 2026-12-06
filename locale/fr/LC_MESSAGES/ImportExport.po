@@ -16,7 +16,7 @@ msgstr ""
 
 #: ImportExport.py:39
 msgid "Select CSV Delimiter:"
-msgstr "Choisir le délimiteur CSV:"
+msgstr "Choisir le délimiteur CSV :"
 
 #: ImportExport.py:41
 msgid "Comma ( , )"
@@ -24,7 +24,7 @@ msgstr "Virgule ( , )"
 
 #: ImportExport.py:42
 msgid "Semicolon ( ; )"
-msgstr "Point virgule ( ; )"
+msgstr "Point virgule ( ; )"
 
 #: ImportExport.py:51
 msgid "OK"
@@ -36,7 +36,7 @@ msgstr "Annuler"
 
 #: ImportExport.py:75
 msgid "Import CSV File"
-msgstr "Importer Fichier CSV"
+msgstr "Importer un fichier CSV"
 
 #: ImportExport.py:113 ImportExport.py:224
 msgid "Import Success"
@@ -44,7 +44,7 @@ msgstr "Importé avec succès"
 
 #: ImportExport.py:117
 msgid "Error importing CSV:"
-msgstr "Erreur lors de l'import CSV:"
+msgstr "Erreur lors de l'import CSV :"
 
 #: ImportExport.py:117 ImportExport.py:179 ImportExport.py:228
 msgid "Import Error"
@@ -56,7 +56,7 @@ msgstr "Exporter en CSV"
 
 #: ImportExport.py:147
 msgid "Catalogue exported to CSV successfully."
-msgstr "Le Catalogue a été exporté en CSV avec succès."
+msgstr "Le catalogue a été exporté en CSV avec succès."
 
 #: ImportExport.py:147 ImportExport.py:265
 msgid "Export Success"
@@ -64,7 +64,7 @@ msgstr "Succès de l'Export"
 
 #: ImportExport.py:149
 msgid "Error exporting CSV:"
-msgstr "Erreur de l'export CSV:"
+msgstr "Erreur de l'export CSV :"
 
 #: ImportExport.py:149 ImportExport.py:267
 msgid "Export Error"
@@ -76,11 +76,11 @@ msgstr "Dépendence absente"
 
 #: ImportExport.py:163 ImportExport.py:242
 msgid "The 'openpyxl' package is required for Excel files.<br>Install it using: <code>pip install openpyxl</code>"
-msgstr "Le package 'openpyxl' est nécessaire pour les fichiers Excel. <br>Installer le en utilisant: <code>pip install openpyxl</code>"
+msgstr "Le package 'openpyxl' est nécessaire pour les fichiers Excel. <br>Installer le en utilisant : <code>pip install openpyxl</code>"
 
 #: ImportExport.py:168
 msgid "Import Excel File"
-msgstr "Importer fichier Excel"
+msgstr "Importer un fichier Excel"
 
 #: ImportExport.py:179
 msgid "The selected Excel file is empty."
@@ -88,19 +88,19 @@ msgstr "Le fichier Excel choisi est vide."
 
 #: ImportExport.py:228
 msgid "Error importing Excel file:"
-msgstr "Erreur lors de l'import du fichier Excel:"
+msgstr "Erreur lors de l'import du fichier Excel :"
 
 #: ImportExport.py:248
 msgid "Export Excel File"
-msgstr "Exporter fichier Excel"
+msgstr "Exporter un fichier Excel"
 
 #: ImportExport.py:265
 msgid "Catalogue exported to Excel successfully."
-msgstr "Le Catalogue a été exporté vers Excel avec succès."
+msgstr "Le catalogue a été exporté vers Excel avec succès."
 
 #: ImportExport.py:267
 msgid "Error exporting Excel file:"
-msgstr "Erreur lors de l'import du fichier Excel:"
+msgstr "Erreur lors de l'import du fichier Excel :"
 
 msgid "Successfully added {count} stamp record(s) from CSV to the database."
 msgstr "{count} timbre(s) ajouté(s) à la base depuis le fichier CSV."
@@ -112,7 +112,7 @@ msgid "Import"
 msgstr "Import"
 
 msgid "Do you want to update the existing records with the values of the file?"
-msgstr "Voulez-vous mettre à jour les fiches existantes avec les valeurs du fichier ?"
+msgstr "Voulez-vous mettre à jour les fiches existantes avec les valeurs du fichier ?"
 
 msgid "Update"
 msgstr "Mettre à jour"
@@ -121,13 +121,13 @@ msgid "Add new records only"
 msgstr "Ajouter seulement les nouvelles fiches"
 
 msgid "Nothing to import: all the records are already in the database."
-msgstr "Rien à importer : toutes les fiches sont déjà dans la base."
+msgstr "Rien à importer : toutes les fiches sont déjà dans la base."
 
 msgid "{source}: {added} record(s) added, {updated} updated, {skipped} unchanged."
-msgstr "{source} : {added} fiche(s) ajoutée(s), {updated} mise(s) à jour, {skipped} inchangée(s)."
+msgstr "{source} : {added} fiche(s) ajoutée(s), {updated} mise(s) à jour, {skipped} inchangée(s)."
 
 msgid "{new} new record(s) and {existing} record(s) already in the database with different values."
 msgstr "{new} nouvelle(s) fiche(s) et {existing} fiche(s) déjà présente(s) dans la base avec des valeurs différentes."
 
 msgid "No column of the file is a catalogue column. The first line must hold the column names, for example: {names}"
-msgstr "Aucune colonne du fichier n'est une colonne du catalogue. La première ligne doit contenir les noms des colonnes, par exemple : {names}"
+msgstr "Aucune colonne du fichier n'est une colonne du catalogue. La première ligne doit contenir les noms des colonnes, par exemple : {names}"

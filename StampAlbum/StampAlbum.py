@@ -10,6 +10,13 @@ modernized and re-engineered in Python 3 using PyQt6.
 Author: Boris du Reau
 Year: 2022-2026
 """
+
+# Modules shared by the suite (StampOfficeCommon, in the parent folder of this program)
+import os as _os
+import sys as _sys
+_SUITE_DIR = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+if _SUITE_DIR not in _sys.path:
+    _sys.path.insert(0, _SUITE_DIR)
 import sys
 from pathlib import Path
 from PyQt6.QtCore import QTimer
@@ -18,7 +25,7 @@ from PyQt6.QtGui import QIcon
 from MainWindow import Window
 from SAAppPaths import get_images_dir, get_locale_dir
 from AlbumFiles import get_autosave_dir
-import ErrorHandler
+from StampOfficeCommon import ErrorHandler
 from AppLanguage import get_language, install_qt_translator
 
 

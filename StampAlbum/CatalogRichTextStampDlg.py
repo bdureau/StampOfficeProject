@@ -9,7 +9,7 @@ Author: Boris du Reau
 """
 
 from PyQt6.QtCore import Qt
-from PhotoNames import photo_name, find_photo
+from StampOfficeCommon.PhotoNames import photo_name, find_photo
 from PyQt6 import QtGui
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel,

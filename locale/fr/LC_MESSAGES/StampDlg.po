@@ -26,11 +26,11 @@ msgstr "Type de pochette"
 
 #: StampDlg.py:49
 msgid "Years:"
-msgstr "Années:"
+msgstr "Années :"
 
 #: StampDlg.py:64
 msgid "Stamp nbr:"
-msgstr "Numéro timbre:"
+msgstr "Numéro timbre :"
 
 #: StampDlg.py:113
 msgid "Use description 1"
@@ -50,35 +50,35 @@ msgstr "Pas de description"
 
 #: StampDlg.py:120
 msgid "Select the description to use:"
-msgstr "Choisir la description à utiliser:"
+msgstr "Choisir la description à utiliser :"
 
 #: StampDlg.py:136
 msgid "Stamp type:"
-msgstr "Type de timbre:"
+msgstr "Type de timbre :"
 
 #: StampDlg.py:137
 msgid "Selected country:"
-msgstr "Pays choisi:"
+msgstr "Pays choisi :"
 
 #: StampDlg.py:138
 msgid "Witdh:"
-msgstr "Largeur:"
+msgstr "Largeur :"
 
 #: StampDlg.py:139
 msgid "Height:"
-msgstr "Hauteur:"
+msgstr "Hauteur :"
 
 #: StampDlg.py:140
 msgid "Year:"
-msgstr "Année:"
+msgstr "Année :"
 
 #: StampDlg.py:141
 msgid "Value:"
-msgstr "Valeur:"
+msgstr "Valeur :"
 
 #: StampDlg.py:143
 msgid "Stamp description:"
-msgstr "Description du timbre:"
+msgstr "Description du timbre :"
 
 #: StampDlg.py:144
 msgid "Stamp description2:"

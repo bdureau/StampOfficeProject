@@ -16,7 +16,7 @@ msgstr ""
 
 #: SAAboutDlg.py:32
 msgid "About Stamp Album"
-msgstr "A propos de Stamp Album"
+msgstr "À propos de Stamp Album"
 
 #: SAAboutDlg.py:77
 msgid "Stamp Album"

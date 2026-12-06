@@ -2,7 +2,7 @@
 Photo Names
 -----------
 Name of the picture file of a stamp, shared by Stamp Album, StampDatabase and
-StampCatalogue (the same file is present in each application folder).
+StampCatalogue and StampPhoto (single copy in StampOfficeCommon).
 
     photo_name("A 12", "Poste aérienne", "")  ->  "T01-030-12.jpg"
     photo_name("12", "Poste", "a")            ->  "T01-000-12-a.jpg"
@@ -24,11 +24,10 @@ then in the folder of the original database, Photos/France.
 
 Author: Boris du Reau
 """
-import re
 from pathlib import Path
 
 # '<original>_<two-letter language code>': France_en, France_de, Cameroun Allemand_en...
-_TRANSLATED = re.compile(r"(.+)_([A-Za-z]{2})")
+from StampOfficeCommon.Catalogue import original_name
 
 
 def _sub_suffix(sub_nbr) -> str:
@@ -108,9 +107,8 @@ def _child_dir(parent: Path, name: str):
 
 def original_country(country) -> str:
     """'France' for 'France_en' or 'France_de'; None when the name is not that of a
-    translated database."""
-    m = _TRANSLATED.fullmatch(str(country or "").strip())
-    return m.group(1) if m else None
+    translated database (same rule as StampOfficeCommon.Catalogue.original_name)."""
+    return original_name(country)
 
 
 def photo_folders(photos_dir, country) -> list:

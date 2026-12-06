@@ -1,9 +1,10 @@
+import os
 # -*- mode: python ; coding: utf-8 -*-
 
 
 a = Analysis(
     ['main.py'],
-    pathex=[],
+    pathex=[os.path.join(SPECPATH, '..')],   # StampOfficeCommon (modules shared by the suite)
     binaries=[],
     datas=[],
     hiddenimports=[],

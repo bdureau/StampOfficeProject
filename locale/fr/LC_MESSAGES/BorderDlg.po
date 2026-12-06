@@ -20,7 +20,7 @@ msgstr "Choisir le type de bordure"
 
 #: BorderDlg.py:22
 msgid "Select the New border style :"
-msgstr "Choisir le nouveau style d'encadrement:"
+msgstr "Choisir le nouveau style d'encadrement :"
 
 #: BorderDlg.py:26
 msgid "Triple (Classic)"

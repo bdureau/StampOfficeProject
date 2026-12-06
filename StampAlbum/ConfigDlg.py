@@ -10,7 +10,7 @@ import configparser
 import sys
 from AppLanguage import translator
 from SAAppPaths import get_app_dir, get_config_path, list_countries, read_config_into, write_config
-import ConfigFile
+from StampOfficeCommon import ConfigFile
 
 _ = translator('ConfigDlg')   # follows live language changes
 

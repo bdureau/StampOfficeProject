@@ -54,45 +54,45 @@ msgstr "Annuler"
 
 #: ConfigDlg.py:55
 msgid "Default Copyright:"
-msgstr "Copyright par défaut:"
+msgstr "Copyright par défaut :"
 
 #: ConfigDlg.py:87
 msgid "Language:"
-msgstr "Langue:"
+msgstr "Langue :"
 
 #: ConfigDlg.py:88
 msgid "Paper format:"
-msgstr "Format Page:"
+msgstr "Format de page :"
 
 #: ConfigDlg.py:56
 msgid "Border type:"
-msgstr "Type encadrement:"
+msgstr "Type encadrement :"
 
 #: ConfigDlg.py:112
 msgid "Margin size:"
-msgstr "Taille marge:"
+msgstr "Taille marge :"
 
 #: ConfigDlg.py:113
 msgid "Margin position:"
-msgstr "Position marge:"
+msgstr "Position marge :"
 
 #: ConfigDlg.py:90
 msgid "Default Font:"
-msgstr "Police par défaut:"
+msgstr "Police par défaut :"
 
 #: ConfigDlg.py:57
 msgid "Default Country:"
-msgstr "Pays par défaut:"
+msgstr "Pays par défaut :"
 
 #: ConfigDlg.py:87
 msgid "Default Database:"
-msgstr "Base de Données par défaut:"
+msgstr "Base de données par défaut :"
 
 msgid "Disabled"
 msgstr "Désactivée"
 
 msgid "Automatic save:"
-msgstr "Sauvegarde automatique :"
+msgstr "Sauvegarde automatique :"
 
 msgid "US Letter (215.9 x 279.4 mm)"
 msgstr "Lettre US (215,9 x 279,4 mm)"

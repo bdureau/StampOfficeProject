@@ -1,8 +1,8 @@
 """
 Config File
 -----------
-Common format of the configuration files of the suite (the same file is present
-in each application folder that needs it):
+Common format of the configuration files of the suite (single copy, in
+StampOfficeCommon):
 
   * INI text file, UTF-8, one file per application (stamp_album.cfg,
     StampDatabase.cfg, StampCatalogue.cfg, StampPhoto.cfg, AlbumConverter.cfg);
@@ -19,6 +19,18 @@ in each application folder that needs it):
 Files written by earlier versions ([CONF] section, keys with spaces, "Access",
 "SQLite"...) are read transparently and rewritten in this format at the next save.
 
+Settings shared by the whole suite (SHARED_KEYS: language, db_type) are kept in
+StampOffice.cfg, in the folder of the suite (next to Databases, Photos...; in
+the user's settings folder when that folder is write-protected):
+
+  * read_into() puts the shared values over those of the application file,
+    so every application uses the same language and the same database type;
+  * write() saves into StampOffice.cfg the shared values that the application
+    has changed (a value merely read at start-up never overwrites a change
+    made meanwhile by another application);
+  * the first application started after the update creates StampOffice.cfg
+    with its own values.
+
 Author: Boris du Reau
 """
 import configparser
@@ -28,6 +40,8 @@ from pathlib import Path
 
 SECTION = "General"
 ENCODINGS = ("utf-8", "cp1252")   # cp1252: files written by the oldest versions
+SUITE_FILE = "StampOffice.cfg"
+SHARED_KEYS = ("language", "db_type")
 
 
 def normalize_db_type(value) -> str:
@@ -90,7 +104,89 @@ def read_into(parser: configparser.RawConfigParser, path: Path,
             with open(path, "r", encoding="utf-8", errors="replace") as f:
                 parser.read_file(f, source=str(path))
     migrate(parser, legacy_keys or {}, legacy_sections or {})
+    apply_shared(parser)
     return parser
+
+
+# ----------------------------------------------------------------------------
+# Settings shared by the suite (StampOffice.cfg)
+# ----------------------------------------------------------------------------
+def suite_dir() -> Path:
+    """Folder of the suite: the one that holds Databases, Photos, Images..."""
+    import sys
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        for candidate in (exe_dir.parent, exe_dir):
+            if any((candidate / d).is_dir() for d in ("Databases", "Photos", "Images")):
+                return candidate
+        return exe_dir
+    return Path(__file__).resolve().parent.parent
+
+
+def suite_config_path() -> Path:
+    return config_path(suite_dir(), SUITE_FILE, "StampOffice")
+
+
+def _read_plain(path: Path) -> configparser.RawConfigParser:
+    parser = configparser.RawConfigParser()
+    if path.exists():
+        for encoding in ENCODINGS:
+            try:
+                with open(path, "r", encoding=encoding) as f:
+                    parser.read_file(f, source=str(path))
+                break
+            except (UnicodeDecodeError, configparser.Error):
+                parser = configparser.RawConfigParser()
+    return parser
+
+
+def read_shared() -> dict:
+    """{key: value} of StampOffice.cfg (normalised); {} when the file does not exist."""
+    try:
+        parser = _read_plain(suite_config_path())
+    except Exception:   # noqa: BLE001 - unreadable: no shared values
+        return {}
+    values = {}
+    for key in SHARED_KEYS:
+        if parser.has_option(SECTION, key):
+            value = parser.get(SECTION, key)
+            values[key] = normalize_db_type(value) if key == "db_type" else normalize_language(value)
+    return values
+
+
+def write_shared(values: dict):
+    """Change shared values in StampOffice.cfg (other keys of the file are kept)."""
+    values = {k: v for k, v in values.items() if k in SHARED_KEYS and v not in (None, "")}
+    if not values:
+        return
+    try:
+        path = suite_config_path()
+        parser = _read_plain(path)
+        if not parser.has_section(SECTION):
+            parser.add_section(SECTION)
+        changed = False
+        for key, value in values.items():
+            value = normalize_db_type(value) if key == "db_type" else normalize_language(value)
+            if not parser.has_option(SECTION, key) or parser.get(SECTION, key) != value:
+                parser.set(SECTION, key, value)
+                changed = True
+        if changed:
+            _write_parser(parser, path)
+    except OSError:
+        pass
+
+
+def apply_shared(parser):
+    """Shared values over those of the application; remembered to know, at the next
+    write(), which ones the application changed."""
+    shared = read_shared()
+    if not shared:
+        # First application started after the update: its values become the shared ones
+        write_shared({k: parser.get(SECTION, k) for k in SHARED_KEYS if parser.has_option(SECTION, k)})
+        shared = read_shared()
+    for key, value in shared.items():
+        parser.set(SECTION, key, value)
+    parser._stampoffice_shared = dict(shared)
 
 
 def migrate(parser, legacy_keys: dict, legacy_sections: dict):
@@ -126,7 +222,35 @@ def migrate(parser, legacy_keys: dict, legacy_sections: dict):
 
 
 def write(parser, path: Path):
-    """Write the file in the common format (UTF-8)."""
+    """Write the file in the common format (UTF-8), and the shared values that the
+    application changed into StampOffice.cfg."""
+    if parser.has_section(SECTION) and getattr(parser, "_stampoffice_shared", None) is None:
+        # Settings never read (first start, default values): the shared values win,
+        # the application only fills those that StampOffice.cfg does not have yet
+        current = read_shared()
+        write_shared({k: parser.get(SECTION, k) for k in SHARED_KEYS
+                      if parser.has_option(SECTION, k) and k not in current})
+        apply_shared(parser)
+    _write_parser(parser, path)
+    if parser.has_section(SECTION):
+        read_at_start = getattr(parser, "_stampoffice_shared", None)
+        current = read_shared()
+        changes = {}
+        for key in SHARED_KEYS:
+            if not parser.has_option(SECTION, key):
+                continue
+            value = parser.get(SECTION, key)
+            if read_at_start is None:
+                if key not in current:          # never read: only fills a missing value
+                    changes[key] = value
+            elif value != read_at_start.get(key):
+                changes[key] = value
+        write_shared(changes)
+        if read_at_start is not None:
+            read_at_start.update(changes)
+
+
+def _write_parser(parser, path: Path):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")

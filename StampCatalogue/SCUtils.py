@@ -12,7 +12,7 @@ Date: 2026-10-31
 import html
 from datetime import date
 from pathlib import Path
-from PhotoNames import photo_name
+from StampOfficeCommon.PhotoNames import photo_name
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter

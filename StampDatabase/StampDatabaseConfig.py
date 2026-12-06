@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (
 )
 
 from SDAppPaths import read_config_into
-import ConfigFile
+from StampOfficeCommon import ConfigFile
 from SDAppLanguage import translator
 
 _ = translator('StampDatabaseConfig')   # follows live language changes

@@ -34,7 +34,7 @@ msgstr "Paysage"
 
 #: PageDlg.py:48
 msgid "Select the page:"
-msgstr "Choisir la page:"
+msgstr "Choisir la page :"
 
 #: PageDlg.py:90
 msgid "Triple (Classic)"
@@ -62,19 +62,19 @@ msgstr "Droite"
 
 #: PageDlg.py:167
 msgid "Paper format:"
-msgstr "Format page:"
+msgstr "Format page :"
 
 #: PageDlg.py:103
 msgid "Border type:"
-msgstr "Type d'encadrement:"
+msgstr "Type d'encadrement :"
 
 #: PageDlg.py:169
 msgid "Margin size:"
-msgstr "Taille marge:"
+msgstr "Taille marge :"
 
 #: PageDlg.py:170
 msgid "Margin position:"
-msgstr "Position marge:"
+msgstr "Position marge :"
 
 #: PageDlg.py:117
 msgid "OK"

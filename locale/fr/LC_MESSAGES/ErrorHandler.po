@@ -17,4 +17,4 @@ msgid "A recovery copy of the album has been saved."
 msgstr "Une copie de secours de l'album a été enregistrée."
 
 msgid "Details were written to:"
-msgstr "Les détails ont été enregistrés dans :"
+msgstr "Les détails ont été enregistrés dans :"

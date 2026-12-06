@@ -56,7 +56,7 @@ msgid "Configuration"
 msgstr "Configuration"
 
 msgid "Application language:"
-msgstr "Langue de l'application :"
+msgstr "Langue de l'application :"
 
 msgid "General"
 msgstr "Général"
@@ -68,7 +68,7 @@ msgid "Save a report automatically at the end of each batch"
 msgstr "Enregistrer automatiquement un rapport à la fin de chaque lot"
 
 msgid "If the .sta file already exists:"
-msgstr "Si le fichier .sta existe déjà :"
+msgstr "Si le fichier .sta existe déjà :"
 
 msgid "Conversion"
 msgstr "Conversion"
@@ -77,13 +77,13 @@ msgid "Used when the source file names no author"
 msgstr "Utilisé si le fichier source n'indique pas d'auteur"
 
 msgid "Page border:"
-msgstr "Cadre des pages :"
+msgstr "Cadre des pages :"
 
 msgid "Author:"
-msgstr "Auteur :"
+msgstr "Auteur :"
 
 msgid "Album language:"
-msgstr "Langue de l'album :"
+msgstr "Langue de l'album :"
 
 msgid "Converted albums"
 msgstr "Albums convertis"
@@ -128,7 +128,7 @@ msgid "&Browse..."
 msgstr "&Parcourir…"
 
 msgid "Destination folder:"
-msgstr "Dossier de destination :"
+msgstr "Dossier de destination :"
 
 msgid "&Convert"
 msgstr "&Convertir"
@@ -185,7 +185,7 @@ msgid "File already exists"
 msgstr "Le fichier existe déjà"
 
 msgid "What do you want to do?"
-msgstr "Que voulez-vous faire ?"
+msgstr "Que voulez-vous faire ?"
 
 msgid "Replace all"
 msgstr "Remplacer tout"
@@ -221,7 +221,7 @@ msgid "Convert Feuille Album 4 files"
 msgstr "Convertir des fichiers Feuille Album 4"
 
 msgid "Files to convert:"
-msgstr "Fichiers à convertir :"
+msgstr "Fichiers à convertir :"
 
 msgid "Please add at least one file to convert."
 msgstr "Ajoutez au moins un fichier à convertir."
@@ -329,17 +329,17 @@ msgid ""
 "A conversion is in progress. Stop it and quit?\n"
 "Albums already converted are kept."
 msgstr ""
-"Une conversion est en cours. L’arrêter et quitter ?\n"
+"Une conversion est en cours. L’arrêter et quitter ?\n"
 "Les albums déjà convertis sont conservés."
 
 msgid "Do you want to quit the album converter?"
-msgstr "Voulez-vous quitter le convertisseur d’albums ?"
+msgstr "Voulez-vous quitter le convertisseur d’albums ?"
 
 msgid "Image not found: {path}"
-msgstr "Image introuvable : {path}"
+msgstr "Image introuvable : {path}"
 
 msgid "Ignored command: {cmd} ({n}x)"
-msgstr "Commande ignorée : {cmd} ({n}x)"
+msgstr "Commande ignorée : {cmd} ({n}x)"
 
 msgid "This is not an Excel 97-2003 workbook (.xls)."
 msgstr "Ce fichier n'est pas un classeur Excel 97-2003 (.xls)."
@@ -348,7 +348,7 @@ msgid "{n} stamp(s) without image"
 msgstr "{n} timbre(s) sans image"
 
 msgid "Configuration file: {path}"
-msgstr "Fichier de configuration : {path}"
+msgstr "Fichier de configuration : {path}"
 
 msgid "{n} file(s) selected"
 msgstr "{n} fichier(s) sélectionné(s)"
@@ -363,22 +363,22 @@ msgid "{name} already exists in {folder}."
 msgstr "{name} existe déjà dans {folder}."
 
 msgid "File {i} of {n}: {name}"
-msgstr "Fichier {i} sur {n} : {name}"
+msgstr "Fichier {i} sur {n} : {name}"
 
 msgid "Source: {path}"
-msgstr "Source : {path}"
+msgstr "Source : {path}"
 
 msgid "Destination: {path}"
-msgstr "Destination : {path}"
+msgstr "Destination : {path}"
 
 msgid "Status: {status}"
-msgstr "État : {status}"
+msgstr "État : {status}"
 
 msgid "Type: {kind}"
-msgstr "Type : {kind}"
+msgstr "Type : {kind}"
 
 msgid "Several selected files would produce the same .sta file. Remove one of them or save next to the source files:"
-msgstr "Plusieurs fichiers sélectionnés produiraient le même fichier .sta. Retirez-en un ou enregistrez à côté des fichiers d'origine :"
+msgstr "Plusieurs fichiers sélectionnés produiraient le même fichier .sta. Retirez-en un ou enregistrez à côté des fichiers d'origine :"
 
 msgid "{n} failed"
 msgstr "{n} en échec"
@@ -390,10 +390,10 @@ msgid "{n} not converted"
 msgstr "{n} non converti(s)"
 
 msgid "Report saved: {path}"
-msgstr "Rapport enregistré : {path}"
+msgstr "Rapport enregistré : {path}"
 
 msgid "The user manual was not found:"
-msgstr "Le manuel d'utilisation est introuvable :"
+msgstr "Le manuel d'utilisation est introuvable :"
 
 msgid "Converting {kind} files (saved next to the source files)"
 msgstr "Conversion des fichiers {kind} (enregistrés à côté des fichiers d'origine)"
@@ -402,33 +402,29 @@ msgid "Converting {kind} files to {dest}"
 msgstr "Conversion des fichiers {kind} vers {dest}"
 
 msgid "File {i} of {n}: {name} - page {page}"
-msgstr "Fichier {i} sur {n} : {name} - page {page}"
+msgstr "Fichier {i} sur {n} : {name} - page {page}"
 
 msgid "{pages} page(s), {stamps} stamp(s)"
 msgstr "{pages} page(s), {stamps} timbre(s)"
 
 msgid "The 'olefile' module is required: pip install olefile"
-msgstr "Le module 'olefile' est nécessaire : pip install olefile"
+msgstr "Le module 'olefile' est nécessaire : pip install olefile"
 
 msgid ""
 "The folder does not exist:\n"
 "{path}\n"
 "\n"
 "Create it?"
-msgstr ""
-"Le dossier n'existe pas :\n"
-"{path}\n"
-"\n"
-"Le créer ?"
+msgstr "Le dossier n'existe pas :\n{path}\n\nLe créer ?"
 
 msgid "{n} with warnings"
 msgstr "{n} avec avertissements"
 
 msgid "The report could not be saved: {error}"
-msgstr "Le rapport n'a pas pu être enregistré : {error}"
+msgstr "Le rapport n'a pas pu être enregistré : {error}"
 
 msgid "{n} file(s) could not be converted:"
-msgstr "{n} fichier(s) n'ont pas pu être converti(s) :"
+msgstr "{n} fichier(s) n'ont pas pu être converti(s) :"
 
 msgid "The converted albums open in Stamp Album like any other album and can then be edited and printed."
 msgstr "Les albums convertis s’ouvrent dans Stamp Album comme n’importe quel album, et peuvent ensuite être modifiés et imprimés."
@@ -440,10 +436,10 @@ msgid "Feuille Album 4 Excel albums (.xls), with the pictures they contain."
 msgstr "les albums Excel Feuille Album 4 (.xls), avec les images qu’ils contiennent."
 
 msgid "AlbumEasy description files (.txt), with their stamp pictures;"
-msgstr "les fichiers de description AlbumEasy (.txt), avec les images de leurs timbres ;"
+msgstr "les fichiers de description AlbumEasy (.txt), avec les images de leurs timbres ;"
 
 msgid "Converts stamp albums made with other programs into Stamp Album albums (.sta), one file or hundreds at a time:"
-msgstr "Convertit en albums Stamp Album (.sta) des albums de timbres créés avec d’autres logiciels, un fichier ou des centaines à la fois :"
+msgstr "Convertit en albums Stamp Album (.sta) des albums de timbres créés avec d’autres logiciels, un fichier ou des centaines à la fois :"
 
 msgid "Version {version}"
 msgstr "Version {version}"
