@@ -72,6 +72,26 @@ class AppConfigManager:
 
         ConfigFile.write(self.config, self.config_path)
 
+    def get_setting(self, name, default=""):
+        """Other remembered value of the [General] section (filters, widths of the tabs...)."""
+        section = self.config[ConfigFile.SECTION] if ConfigFile.SECTION in self.config else {}
+        return section.get(name, default)
+
+    def save_setting(self, **values):
+        """Remember other values in the [General] section; written only if something changed."""
+        if ConfigFile.SECTION not in self.config:
+            self.config[ConfigFile.SECTION] = {}
+        section = self.config[ConfigFile.SECTION]
+        changed = False
+        for name, value in values.items():
+            value = "" if value is None else str(value)
+            if section.get(name) != value:
+                section[name] = value
+                changed = True
+        if changed:
+            ConfigFile.write(self.config, self.config_path)
+
+
 class ConfigDialog(QDialog):
     """Configuration dialog for language and database preferences."""
 
@@ -154,3 +174,4 @@ def open_config(main_window):
         if selected_db_type != main_window.current_db_type:
             main_window.current_db_type = selected_db_type
             main_window._load_country_list()
+            main_window.reload_master()        # glossary and mount boxes of the other master database

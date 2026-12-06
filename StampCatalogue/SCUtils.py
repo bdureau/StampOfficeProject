@@ -43,45 +43,65 @@ def find_file_case_insensitive(folder_path: Path, filename: str) -> Path:
     return None
 
 
-def export_mancolist_to_excel(file_path: str, mancolist: list):
-    """Write missing stamp records into a formatted Excel (.xlsx) file."""
+def mancolist_headers():
+    """Column titles of a mancolist, in the current language."""
+    return [_("Yvert N°"), _("Sub-N°"), _("Year"), _("Type"), _("Value / Color"),
+            _("Description 1"), _("Description"), _("Status"), _("Notes")]
+
+
+def mancolist_summary(mancolist: list, subtitle: str = "") -> str:
+    """'France - 1 234 stamp(s) - 06/12/2026' line under the title of the exports."""
+    parts = [subtitle] if subtitle else []
+    parts.append(_("{count} stamp(s)").format(count=len(mancolist)))
+    parts.append(date.today().strftime("%d/%m/%Y"))
+    return " \u2014 ".join(parts)
+
+
+def export_mancolist_to_excel(file_path: str, mancolist: list, title: str = "", subtitle: str = ""):
+    """Write missing stamp records into a formatted Excel (.xlsx) file:
+    title, collection / country / count / date, then the table with an automatic
+    filter and the header row frozen."""
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = _("Mancolist")
 
+    base_font = Font(name="Arial", size=10)
     header_font = Font(name="Arial", size=11, bold=True, color="FFFFFF")
     header_fill = PatternFill(start_color="1D6F42", end_color="1D6F42", fill_type="solid")
+    headers = mancolist_headers()
 
-    headers = [
-        _("Yvert N°"),
-        _("Year"),
-        _("Type"),
-        _("Value / Color"),
-        _("Description"),
-        _("Status"),
-        _("Notes")
-    ]
-    ws.append(headers)
-
-    for col_num in range(1, len(headers) + 1):
-        cell = ws.cell(row=1, column=col_num)
+    ws.cell(row=1, column=1, value=title or _("Mancolist")).font = Font(name="Arial", size=14, bold=True,
+                                                                       color="1D6F42")
+    ws.cell(row=2, column=1, value=mancolist_summary(mancolist, subtitle)).font = Font(name="Arial", size=10,
+                                                                                       color="555555")
+    header_row = 4
+    for col, text in enumerate(headers, start=1):
+        cell = ws.cell(row=header_row, column=col, value=text)
         cell.font = header_font
         cell.fill = header_fill
         cell.alignment = Alignment(horizontal="center", vertical="center")
 
-    for row_data in mancolist:
-        ws.append(list(row_data))
+    for r, row_data in enumerate(mancolist, start=header_row + 1):
+        for c, value in enumerate(row_data, start=1):
+            cell = ws.cell(row=r, column=c, value=value if value not in (None, "None") else "")
+            cell.font = base_font
 
-    for col in ws.columns:
-        max_len = max(len(str(cell.value or '')) for cell in col)
-        col_letter = get_column_letter(col[0].column)
-        ws.column_dimensions[col_letter].width = max(max_len + 3, 12)
+    last_row = header_row + max(len(mancolist), 1)
+    last_col = get_column_letter(len(headers))
+    ws.auto_filter.ref = f"A{header_row}:{last_col}{last_row}"
+    ws.freeze_panes = f"A{header_row + 1}"
+    ws.print_title_rows = f"{header_row}:{header_row}"
+    ws.page_setup.orientation = "landscape"
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+
+    for c in range(1, len(headers) + 1):
+        values = [headers[c - 1]] + [row[c - 1] for row in mancolist if len(row) >= c]
+        max_len = max(len(str(v if v is not None else "")) for v in values)
+        ws.column_dimensions[get_column_letter(c)].width = min(max(max_len + 3, 10), 60)
 
     wb.save(file_path)
-
-def mancolist_headers():
-    """Column titles of a mancolist, in the current language."""
-    return [_("Yvert N°"), _("Year"), _("Type"), _("Value / Color"), _("Description"), _("Status"), _("Notes")]
 
 
 def mancolist_html(mancolist: list, title: str, subtitle: str = "") -> str:
@@ -92,14 +112,10 @@ def mancolist_html(mancolist: list, title: str, subtitle: str = "") -> str:
     for i, row in enumerate(mancolist):
         bg = ' bgcolor="#EEF5F0"' if i % 2 else ""
         rows.append(f"<tr{bg}>" + "".join(f"<td>{esc(v)}</td>" for v in row) + "</tr>")
-    count = _("{count} stamp(s)").format(count=len(mancolist))
-    today = date.today().strftime("%d/%m/%Y")
-    sep = " \u2014 "
-    lead = esc(subtitle) + sep if subtitle else ""
     return (
         "<html><body style=\"font-family:Arial, sans-serif; font-size:9pt\">"
         f"<h2 style=\"color:#1D6F42; margin:0\">{esc(title)}</h2>"
-        f"<p style=\"margin:2pt 0 8pt 0; color:#555555\">{lead}{esc(count)}{sep}{esc(today)}</p>"
+        f"<p style=\"margin:2pt 0 8pt 0; color:#555555\">{esc(mancolist_summary(mancolist, subtitle))}</p>"
         "<table width=\"100%\" cellspacing=\"0\" cellpadding=\"3\" border=\"1\" "
         "style=\"border-collapse:collapse; border-color:#BBBBBB\">"
         f"<thead><tr bgcolor=\"#1D6F42\" style=\"color:#FFFFFF\">{head}</tr></thead>"

@@ -103,3 +103,6 @@ msgstr ""
 msgid "Error exporting Excel file:"
 msgstr ""
 
+
+msgid "No column of the file is a catalogue column. The first line must hold the column names, for example: {names}"
+msgstr ""

@@ -2,7 +2,7 @@
 Configuration Manager Module
 ----------------------------
 Handles loading, saving, and persisting the application settings
-(language, database type) in the INI file StampCatalogue.cfg.
+(language, database type, currency) in the INI file StampCatalogue.cfg.
 
 Author: Boris du Reau
 Date: 2026-10-31
@@ -47,6 +47,16 @@ class ConfigManager:
     def get_db_type(self) -> str:
         """Return configured database backend type."""
         return ConfigFile.normalize_db_type(self.config.get('General', 'db_type', fallback='sqlite'))
+
+    def get_currency(self) -> str:
+        """Currency symbol of the purchase prices (default: €)."""
+        return self.config.get('General', 'currency', fallback='€').strip() or '€'
+
+    def set_currency(self, currency: str):
+        if 'General' not in self.config:
+            self.config['General'] = {}
+        self.config['General']['currency'] = (currency or '€').strip() or '€'
+        self.save()
 
     def set_settings(self, language: str, db_type: str):
         """Update and save application configuration."""

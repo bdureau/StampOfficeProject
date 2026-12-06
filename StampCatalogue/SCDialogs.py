@@ -20,7 +20,7 @@ from SCAppLanguage import _
 class ConfigurationDialog(QDialog):
     """Dialog for modifying application settings."""
 
-    def __init__(self, current_lang: str, current_db_type: str, parent=None):
+    def __init__(self, current_lang: str, current_db_type: str, parent=None, currency: str = "€"):
         super().__init__(parent)
         self.setWindowTitle(_("Settings"))
         self.resize(320, 160)
@@ -45,6 +45,13 @@ class ConfigurationDialog(QDialog):
             self.combo_db.setCurrentIndex(idx_db)
         form.addRow(_("Database Type:"), self.combo_db)
 
+        # Currency of the purchase prices (symbol or code: €, $, £, CHF...)
+        self.combo_currency = QComboBox()
+        self.combo_currency.setEditable(True)
+        self.combo_currency.addItems(["€", "$", "£", "CHF", "¥"])
+        self.combo_currency.setCurrentText(currency)
+        form.addRow(_("Currency:"), self.combo_currency)
+
         layout.addLayout(form)
 
         # Translatable button box
@@ -61,6 +68,9 @@ class ConfigurationDialog(QDialog):
     def get_settings(self):
         """Return the selected language code and database engine."""
         return self.combo_lang.currentData(), self.combo_db.currentData()
+
+    def get_currency(self) -> str:
+        return self.combo_currency.currentText().strip() or "€"
 
 
 class CreateCollectionDialog(QDialog):

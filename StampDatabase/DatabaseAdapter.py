@@ -11,6 +11,7 @@ created by other tools of the suite keep all their columns (country, Serie...).
 
 import datetime
 import decimal
+import shutil
 import sqlite3
 from collections import Counter
 from pathlib import Path
@@ -51,6 +52,19 @@ DB_INFO_SQL = """
 
 _INTEGER_TYPES = ("INT", "COUNTER", "LONG", "SHORT", "BYTE")
 _FLOAT_TYPES = ("REAL", "DOUBLE", "FLOAT", "SINGLE", "DECIMAL", "NUMERIC", "CURRENCY", "MONEY")
+
+
+def integer_range(type_name: str, db_type: str):
+    """Smallest and largest whole number a column can hold. Access: Byte, Integer,
+    Long Integer (the ODBC driver cannot even receive a larger number: error HYC00)."""
+    type_name = (type_name or "").upper()
+    if db_type == "sqlite":
+        return -2 ** 63, 2 ** 63 - 1
+    if "BYTE" in type_name or "TINYINT" in type_name:
+        return 0, 255
+    if "SMALLINT" in type_name or "SHORT" in type_name:
+        return -32768, 32767
+    return -2 ** 31, 2 ** 31 - 1
 
 
 def column_kind(type_name: str) -> str:
@@ -110,13 +124,25 @@ class CountryDatabaseAdapter:
         self.int_columns = set()  # real column names of integer type
 
         self._connect()
-        self.ensure_db_schema()
-        self._load_stamp_columns()
+        try:
+            self.ensure_db_schema()
+            self._load_stamp_columns()
+            # A catalogue needs at least the key and the number of each stamp
+            missing = [f for f in ("key", "nbr") if f not in self.columns]
+            if missing:
+                raise ValueError(_("The Stamp_List table has no column {names}.").format(
+                    names=", ".join(missing)))
+            self.execute_query("SELECT COUNT(*) FROM Stamp_List").fetchone()
+        except Exception:
+            self.close()
+            raise
 
     def _connect(self):
         """Establish database connection based on type."""
         if self.db_type == "sqlite":
             db_path = self.db_dir / f"{self.country}.db"
+            if not db_path.is_file():   # sqlite3 would silently create an empty file
+                raise FileNotFoundError(str(db_path))
             self.conn = sqlite3.connect(db_path)
             self.cursor = self.conn.cursor()
         else:
@@ -179,6 +205,7 @@ class CountryDatabaseAdapter:
         self.int_columns = set()
         self.column_kinds = {}   # real column name -> int | float | bool | date | text
         self.text_sizes = {}     # real column name -> maximum length (Access Text fields)
+        self.int_ranges = {}     # real column name -> (smallest, largest) whole number
         self.required_columns = {n for n in required}   # Access: empty value refused
         for field in FIELDS:
             if field.lower() in by_lower:
@@ -188,6 +215,7 @@ class CountryDatabaseAdapter:
                 self.column_kinds[name] = kind
                 if kind == "int":
                     self.int_columns.add(name)
+                    self.int_ranges[name] = integer_range(ctype, self.db_type)
                 if kind == "text" and size and ctype in ("VARCHAR", "CHAR", "TEXT", "WVARCHAR", "WCHAR") \
                         and self.db_type != "sqlite" and 0 < int(size) < 65536:
                     self.text_sizes[name] = int(size)
@@ -223,6 +251,10 @@ class CountryDatabaseAdapter:
                 number = float(text.replace(",", ".").replace("\u00a0", "").replace(" ", ""))
                 if not number.is_integer():
                     raise ValueError(text)
+                smallest, largest = self.int_ranges.get(name, (-2 ** 63, 2 ** 63 - 1))
+                if not smallest <= number <= largest:
+                    raise ValueTypeError(field, name, text, _("number too large for this column, maximum {max}").format(
+                        max=f"{largest:,}".replace(",", " ")))
                 return int(number)
             if kind == "float":
                 return float(text.replace(",", ".").replace("\u00a0", "").replace(" ", ""))
@@ -233,6 +265,8 @@ class CountryDatabaseAdapter:
                 if lowered in ("0", "false", "faux", "no", "non"):
                     return False
                 raise ValueError(text)
+        except ValueTypeError:
+            raise                     # already explained (number too large)
         except ValueError:
             if self.db_type == "sqlite":
                 return text
@@ -467,6 +501,39 @@ class CountryDatabaseAdapter:
             info, _missing = self.get_db_info()
             country = to_text(info.get("Country")).upper() or self.country.upper()
         return country
+
+    @property
+    def path(self) -> Path:
+        return self.db_dir / f"{self.country}{'.db' if self.db_type == 'sqlite' else '.mdb'}"
+
+    def backup(self, keep: int = 10) -> Path:
+        """
+        Copy of the database as last saved, in Databases/Backup, named
+        '<country> <date> <time>.db'; only the 'keep' most recent copies of
+        this database are kept. Pending (unsaved) changes are not in the copy.
+        """
+        folder = self.db_dir / "Backup"
+        folder.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.datetime.now().strftime("%Y-%m-%d %H-%M-%S")
+        target = folder / f"{self.country} {stamp}{self.path.suffix}"
+        if self.db_type == "sqlite":
+            # A second connection reads the saved state, not the pending changes
+            source = sqlite3.connect(self.path, timeout=5)
+            destination = sqlite3.connect(target)
+            try:
+                source.backup(destination)
+            finally:
+                destination.close()
+                source.close()
+        else:
+            shutil.copy2(self.path, target)   # Access writes the changes at commit only
+        olds = sorted(folder.glob(f"{self.country} ????-??-?? ??-??-??{self.path.suffix}"))
+        for old in olds[:-keep]:
+            try:
+                old.unlink()
+            except OSError:
+                pass
+        return target
 
     def commit(self):
         """Commit changes to database."""

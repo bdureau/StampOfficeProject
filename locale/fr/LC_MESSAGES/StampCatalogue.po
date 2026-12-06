@@ -560,3 +560,112 @@ msgstr "Outils"
 
 msgid "Help"
 msgstr "Aide"
+
+msgid "&Edit"
+msgstr "&Edition"
+
+msgid "Edit"
+msgstr "Edition"
+
+msgid "Are you sure you want to delete the collection \"{name}\" ({country}) and all its tracked stamps?"
+msgstr "Voulez-vous vraiment supprimer la collection « {name} » ({country}) et tous les timbres qu'elle suit ?"
+
+msgid "Catalogue: {name}"
+msgstr "Catalogue: {name}"
+
+msgid "Change the name of the current collection"
+msgstr "Changer le nom de la collection courante"
+
+msgid "Currency:"
+msgstr "Devise:"
+
+msgid "Description 1"
+msgstr "Description 1"
+
+msgid "Mark as {status}"
+msgstr "Marquer comme {status}"
+
+msgid "Mark the Selection as"
+msgstr "Marquer la sélection comme"
+
+msgid "New name of the collection:"
+msgstr "Nouveau nom de la collection:"
+
+msgid "N° or text of the descriptions..."
+msgstr "N° ou texte des descriptions..."
+
+msgid "Redo"
+msgstr "Rétablir"
+
+msgid "Redo the change undone"
+msgstr "Rétablir la modification annulée"
+
+msgid "Rename the Collection"
+msgstr "Renommer la collection"
+
+msgid "Rename the Collection..."
+msgstr "Renommer la collection..."
+
+msgid "Save"
+msgstr "Enregistrer"
+
+msgid "Save to the {count} Selected Stamps"
+msgstr "Enregistrer pour les {count} timbres sélectionnés"
+
+msgid "Search:"
+msgstr "Recherche:"
+
+msgid "Select All"
+msgstr "Tout sélectionner"
+
+msgid "Select every stamp of the table"
+msgstr "Sélectionner tous les timbres du tableau"
+
+msgid "Sub-N°"
+msgstr "Sous-N°"
+
+msgid "Sub-N°:"
+msgstr "Sous-N°:"
+
+msgid "Description:"
+msgstr "Description:"
+
+msgid ""
+"The changes made to {what} have not been saved to the collection.\n"
+"Do you want to save them?"
+msgstr ""
+"Les modifications en cours ({what}) n'ont pas été enregistrées dans la collection.\n"
+"Voulez-vous les enregistrer ?"
+
+msgid "The collection could not be saved:"
+msgstr "La collection n'a pas pu être enregistrée :"
+
+msgid "Undo"
+msgstr "Annuler"
+
+msgid "Undo the last change of the collection"
+msgstr "Annuler la dernière modification de la collection"
+
+msgid "Unsaved Changes"
+msgstr "Modifications non enregistrées"
+
+msgid "stamp {nbr}"
+msgstr "timbre {nbr}"
+
+msgid "translation of {origin}"
+msgstr "traduction de {origin}"
+
+msgid "{action} (stamp {nbr})"
+msgstr "{action} (timbre {nbr})"
+
+msgid "{action} ({count} stamps)"
+msgstr "{action} ({count} timbres)"
+
+msgid "{count} selected stamps"
+msgstr "{count} timbres sélectionnés"
+
+msgid "{count} stamp(s), {owned} owned"
+msgstr "{count} timbre(s), {owned} possédé(s)"
+
+msgid "{count} stamps selected: the status and the condition are saved for each of them (quantity, price and notes are kept)."
+msgstr "{count} timbres sélectionnés : seuls l'état et la condition seront modifiés."

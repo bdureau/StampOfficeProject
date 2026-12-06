@@ -124,6 +124,8 @@ class UpdateDbInfoCommand(QUndoCommand):
 
     def undo(self):
         self.main_window.db_adapter.restore_db_info_rows(self.old_columns, self.old_rows)
+        self.main_window.refresh_db_info_views()
 
     def redo(self):
         self.main_window.db_adapter.update_db_info(self.new_info)
+        self.main_window.refresh_db_info_views()

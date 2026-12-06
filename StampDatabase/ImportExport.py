@@ -106,6 +106,19 @@ def import_records(parent_window, rows, source_label: str):
     a single undoable step (Ctrl+Z) and marks the database as modified.
     """
     adapter = parent_window.db_adapter
+
+    # Column names compared without case: NBR, Type, SUB_NBR (Access) are nbr, type, sub_nbr
+    by_lower = {name.lower(): name for name in HEADERS}
+    rows = [{by_lower.get(str(k).strip().lower(), str(k).strip()): v for k, v in row.items() if k}
+            for row in rows]
+    found = {k for row in rows for k in row if k in HEADERS}
+    if not found:
+        QMessageBox.warning(
+            parent_window, _("Import Error"),
+            _("No column of the file is a catalogue column. The first line must hold the "
+              "column names, for example: {names}").format(names=", ".join(HEADERS)))
+        return
+
     # Values of the database itself for new records (its type spelling, its country)
     defaults = dict(FIELD_DEFAULTS, type=adapter.most_common_value("type") or FIELD_DEFAULTS["type"],
                     country=adapter.default_country())

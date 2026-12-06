@@ -128,3 +128,6 @@ msgstr "{source} : {added} fiche(s) ajoutée(s), {updated} mise(s) à jour, {ski
 
 msgid "{new} new record(s) and {existing} record(s) already in the database with different values."
 msgstr "{new} nouvelle(s) fiche(s) et {existing} fiche(s) déjà présente(s) dans la base avec des valeurs différentes."
+
+msgid "No column of the file is a catalogue column. The first line must hold the column names, for example: {names}"
+msgstr "Aucune colonne du fichier n'est une colonne du catalogue. La première ligne doit contenir les noms des colonnes, par exemple : {names}"

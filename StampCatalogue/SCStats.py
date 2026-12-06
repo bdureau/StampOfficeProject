@@ -102,7 +102,7 @@ def format_percent(value: float) -> str:
 class StatisticsDialog(QDialog):
     """Statistics of one collection: progress, figures and progress by type."""
 
-    def __init__(self, collection_name: str, country: str, stats: dict, parent=None):
+    def __init__(self, collection_name: str, country: str, stats: dict, parent=None, currency: str = ""):
         super().__init__(parent)
         self.setWindowTitle(_("Collection Statistics"))
         self.resize(560, 620)
@@ -129,7 +129,7 @@ class StatisticsDialog(QDialog):
             (_("Manco (Wanted):"), str(stats["wanted"])),
             (_("Ordered:"), str(stats["ordered"])),
             (_("Copies owned (quantity):"), str(stats["copies"])),
-            (_("Total purchase price:"), format_amount(stats["spent"])),
+            (_("Total purchase price:"), (format_amount(stats["spent"]) + " " + currency).strip()),
         ]
         for code, _msgid in CONDITION_LABELS:
             rows.append((_("{condition}:").format(condition=condition_label(code)),

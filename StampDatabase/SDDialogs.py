@@ -55,10 +55,13 @@ class DatabaseInfoDialog(QDialog):
         form.addRow(_("Catalogue System:"), self.combo_catalogue)
 
         self.combo_language = QComboBox()
-        self.combo_language.addItem(_("French"), "fr")
-        self.combo_language.addItem(_("English"), "en")
+        from DeepLClient import LANGUAGES
+        for code, name in LANGUAGES:            # languages of the translated databases too
+            self.combo_language.addItem(f"{name} ({code})", code)
         lang_val = self.info_data.get("Language", "fr")
-        idx = self.combo_language.findData(lang_val)
+        self._language_like = lang_val           # 'French' or 'fr': the same style is kept
+        from DeepLClient import normalize_language
+        idx = self.combo_language.findData(normalize_language(lang_val) or lang_val)
         if idx != -1:
             self.combo_language.setCurrentIndex(idx)
         else:
@@ -87,6 +90,13 @@ class DatabaseInfoDialog(QDialog):
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
+    def _language_value(self):
+        from DeepLClient import language_value, normalize_language
+        code = self.combo_language.currentData() or self.combo_language.currentText().strip()
+        if normalize_language(self._language_like) == code:
+            return self._language_like            # unchanged: written exactly as before
+        return language_value(code, self._language_like)
+
     def save_info(self):
         """Keep the form values in self.updated_info; the main window records them
         as an undoable change, saved with the other changes (File > Save)."""
@@ -96,7 +106,7 @@ class DatabaseInfoDialog(QDialog):
             "Description": self.fields["Description"].toPlainText().strip(),
             "Version": self.fields["Version"].text().strip(),
             "Catalogue": self.combo_catalogue.currentText().strip(),
-            "Language": self.combo_language.currentData() or self.combo_language.currentText().strip()
+            "Language": self._language_value()
         }
         self.accept()
 

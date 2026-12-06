@@ -9,7 +9,7 @@ Year: 2026
 """
 
 import sys
-from PhotoNames import photo_name
+from PhotoNames import photo_name, find_photo, photo_target_dir
 import sqlite3
 from pathlib import Path
 import shutil  # Requis pour la méthode handle_dropped_image
@@ -21,24 +21,31 @@ from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QComboBox, QLabel, QTableView, QAbstractItemView, QPushButton,
     QHeaderView, QLineEdit, QMessageBox, QFileDialog, QGroupBox,
-    QFormLayout, QTextEdit, QSplitter, QDialog, QToolBar
+    QFormLayout, QTextEdit, QSplitter, QDialog, QToolBar, QTabWidget, QProgressDialog
 )
-from PyQt6.QtGui import QPixmap, QKeySequence, QDesktopServices, QUndoStack, QIcon, QAction, QActionGroup
+from PyQt6.QtGui import (QPixmap, QKeySequence, QDesktopServices, QUndoStack, QUndoGroup, QIcon, QAction,
+                         QActionGroup)
 
 # Modules de support découpés
 from DatabaseAdapter import (CountryDatabaseAdapter, test_ms_access_support, copy_access_to_sqlite,
                              STAMP_LIST_SQL, DB_INFO_SQL, FIELDS, F_KEY, F_NBR, F_YEAR, F_TYPE,
                              F_VALCOLOR, F_DESC1, F_DESC, F_WIDTH, F_HEIGHT, F_SEQUENCE,
                              F_ASCII_SEQ, F_SUB_NBR, F_COUNTRY, F_SERIE)
-from UndoCommands import UpdateStampCommand, AddStampCommand, DeleteStampsCommand, UpdateDbInfoCommand
+from UndoCommands import UpdateStampCommand, AddStampCommand, DeleteStampsCommand
 from StampTableModel import StampTableModel, StampFilterProxy, TYPE_COLUMN, RecordRole, COLUMN_FIELDS
 import ClipboardPaste
-from SDDialogs import DatabaseInfoDialog, CreateDatabaseDialog
+from SDDialogs import CreateDatabaseDialog
 from Delegates import TypeDelegate
 from SDAboutDlg import SDAboutDlg
 import ImportExport
 import StampDatabaseConfig
-import translateXLSXDatabase
+from MasterDatabase import MasterDatabase
+from GlossaryTab import GlossaryTab
+from PochettesTab import PochettesTab
+import TranslateDatabase
+import TranslationSync
+import DatabaseConverter
+from InfoTab import InfoTab
 
 # Localization setup
 from SDAppPaths import get_locale_dir, get_config_path
@@ -75,8 +82,23 @@ class MainWindow(QMainWindow):
         else:
             self.setWindowIcon(QtGui.QIcon('StampDB.png'))
 
+        self._backed_up = set()     # databases already copied to Backup in this session
         self.undo_stack = QUndoStack(self)
         self.undo_stack.cleanChanged.connect(self._update_dirty_state)
+        # One undo history per tab: Ctrl+Z and the Edit menu follow the active tab
+        self.undo_group = QUndoGroup(self)
+        self.undo_group.addStack(self.undo_stack)
+        self.undo_group.setActiveStack(self.undo_stack)
+
+        # Tabs of the master database (glossary, mount boxes): kept when the language changes
+        self.master = None
+        self.glossary_tab = GlossaryTab(self.config_manager)
+        self.pochettes_tab = PochettesTab(self.config_manager)
+        for tab in (self.glossary_tab, self.pochettes_tab):
+            tab.backed_up = self._backed_up
+            self.undo_group.addStack(tab.undo_stack)
+            tab.dirtyChanged.connect(self._on_tab_dirty)
+            tab.message.connect(self._show_status)
 
         self.available_countries = self._detect_available_countries()
 
@@ -84,6 +106,8 @@ class MainWindow(QMainWindow):
         self._init_menubar()
         self._init_toolbar()
         self._load_country_list()
+        self._open_master()
+        self._on_tab_changed()
 
     def handle_dropped_image(self, source_image_path: Path):
         """Prend en charge l'image glissée-déposée, la renomme et la copie."""
@@ -111,7 +135,8 @@ class MainWindow(QMainWindow):
         target_filename = self.getPhotoName(stamp_nbr, stamp_type, stamp_sub_nbr)
 
         # 2. Déterminer le dossier de destination (dossier du pays dans Images/)
-        target_dir = self.base_dir / "Photos" / str(self.current_country)
+        # (a translated database, France_en, shares the photos of France)
+        target_dir = photo_target_dir(self.base_dir / "Photos", self.current_country)
         target_dir.mkdir(parents=True, exist_ok=True)
         target_file_path = target_dir / target_filename
 
@@ -187,8 +212,16 @@ class MainWindow(QMainWindow):
         )
 
     def _init_ui(self):
+        # One tab per table maintained: stamps of a country, glossary, mount boxes
         main_widget = QWidget()
-        self.setCentralWidget(main_widget)
+        self.tabs = QTabWidget()
+        self.tabs.addTab(main_widget, _("Stamps"))
+        self.info_tab = InfoTab(self)                 # db_info of the open database
+        self.tabs.addTab(self.info_tab, _("Database Information"))
+        self.tabs.addTab(self.glossary_tab, _("Glossary"))
+        self.tabs.addTab(self.pochettes_tab, _("Mount Boxes"))
+        self.setCentralWidget(self.tabs)
+        self.tabs.currentChanged.connect(self._on_tab_changed)
         main_layout = QVBoxLayout(main_widget)
 
         # Country Header Bar
@@ -198,6 +231,11 @@ class MainWindow(QMainWindow):
         self.combo_country = QComboBox()
         self.combo_country.currentIndexChanged.connect(self._on_country_changed)
         country_layout.addWidget(self.combo_country, stretch=1)
+        country_layout.addSpacing(20)
+        country_layout.addWidget(QLabel(_("Language of the database:")))
+        self.lbl_db_language = QLabel()
+        self.lbl_db_language.setStyleSheet("font-weight: bold;")
+        country_layout.addWidget(self.lbl_db_language)
         country_layout.addStretch(2)
         country_box.setLayout(country_layout)
         main_layout.addWidget(country_box)
@@ -371,39 +409,42 @@ class MainWindow(QMainWindow):
         file_menu = menubar.addMenu(_("&File"))
         self.act_create_db = self._action(_("New SQLite Database..."), "db_new", self.create_new_sqlite_db,
                                           QKeySequence.StandardKey.New)
-        self.act_save_db = self._action(_("Save the Changes"), "save", self.save_changes, QKeySequence.StandardKey.Save)
+        self.act_save_db = self._action(_("Save the Changes"), "save", self.save_current, QKeySequence.StandardKey.Save)
         self.act_import_csv = self._action(_("Import a CSV File..."), "csv_import", self.import_csv)
         self.act_import_xlsx = self._action(_("Import an Excel File (.xlsx)..."), "xlsx_import", self.import_xlsx)
         self.act_convert_access = self._action(_("Import an Access Database..."), "db_import_access",
                                                self.import_ms_access_to_sqlite)
+        # Text set by the current mode: Convert to SQLite / to Access
+        self.act_convert_format = self._action("", "convert_one", self.convert_other_format)
+        self._update_convert_action()
         self.act_export_csv = self._action(_("Export to CSV..."), "csv_export", self.export_csv)
         self.act_export_xlsx = self._action(_("Export to Excel (.xlsx)..."), "xlsx_export", self.export_xlsx)
         self.act_db_info = self._action(_("Database Information..."), "db_info", self.open_db_info)
         self.act_exit_app = self._action(_("&Quit"), "quit", self.close, "Ctrl+Q")
         for act in (self.act_create_db, self.act_save_db, None,
-                    self.act_import_csv, self.act_import_xlsx, self.act_convert_access, None,
+                    self.act_import_csv, self.act_import_xlsx, self.act_convert_access, self.act_convert_format, None,
                     self.act_export_csv, self.act_export_xlsx, None, self.act_db_info, None, self.act_exit_app):
             file_menu.addSeparator() if act is None else file_menu.addAction(act)
 
         # Edit
         edit_menu = menubar.addMenu(_("&Edit"))
-        self.act_undo = self._action(_("&Undo"), "undo", self.undo_stack.undo, QKeySequence.StandardKey.Undo)
-        self.act_undo.setEnabled(self.undo_stack.canUndo())
-        self.undo_stack.canUndoChanged.connect(self.act_undo.setEnabled)
-        self.act_redo = self._action(_("&Redo"), "redo", self.undo_stack.redo, QKeySequence.StandardKey.Redo)
-        self.act_redo.setEnabled(self.undo_stack.canRedo())
-        self.undo_stack.canRedoChanged.connect(self.act_redo.setEnabled)
-        self.act_select_all = self._action(_("Select &All"), "select_all", self.table.selectAll,
+        self.act_undo = self._action(_("&Undo"), "undo", self.undo_group.undo, QKeySequence.StandardKey.Undo)
+        self.act_undo.setEnabled(self.undo_group.canUndo())
+        self.undo_group.canUndoChanged.connect(self.act_undo.setEnabled)
+        self.act_redo = self._action(_("&Redo"), "redo", self.undo_group.redo, QKeySequence.StandardKey.Redo)
+        self.act_redo.setEnabled(self.undo_group.canRedo())
+        self.undo_group.canRedoChanged.connect(self.act_redo.setEnabled)
+        self.act_select_all = self._action(_("Select &All"), "select_all", self._select_all,
                                            QKeySequence.StandardKey.SelectAll)
         # Ctrl+V on the row * of the table: rows copied in Excel or Access become new records.
         # A text field that has the focus keeps its own Ctrl+V.
-        self.act_paste_rows = self._action(_("&Paste Rows"), "paste", self.paste_rows,
+        self.act_paste_rows = self._action(_("&Paste Rows"), "paste", self._paste_rows_current,
                                            QKeySequence.StandardKey.Paste)
         self.table.addAction(self.act_paste_rows)      # right-click menu of the table
         # Del key in the table: delete the selected records (after confirmation).
         # Table only: in a text field, Del keeps erasing characters.
         self.act_delete_rows = self._action(_("&Delete Selected Records"), "trash",
-                                            self._on_delete_stamp_record, QKeySequence.StandardKey.Delete)
+                                            self._delete_rows_current, QKeySequence.StandardKey.Delete)
         self.act_delete_rows.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
         self.table.addAction(self.act_delete_rows)
         edit_menu.addAction(self.act_undo)
@@ -415,10 +456,14 @@ class MainWindow(QMainWindow):
 
         # Tools
         tools_menu = menubar.addMenu(_("&Tools"))
-        self.act_pochettes = self._action(_("Mount Boxes (Pochettes)..."), "mount_boxes", self.open_pochettes)
-        self.act_translate_xlsx = self._action(_("Translate an Excel File..."), "translate", self.translate_xlsx_catalogue)
-        tools_menu.addAction(self.act_pochettes)
-        tools_menu.addAction(self.act_translate_xlsx)
+        self.act_translate_db = self._action(_("Translate the Current Database..."), "translate", self.translate_database)
+        self.act_sync_translation = self._action(_("Synchronise a Translation..."), "convert_all", self.synchronise_translation)
+        self.act_recalc_seq = self._action(_("Recalculate All Sequences..."), "page_number_all",
+                                           self.recalculate_sequences)
+        tools_menu.addAction(self.act_recalc_seq)
+        tools_menu.addSeparator()
+        tools_menu.addAction(self.act_translate_db)
+        tools_menu.addAction(self.act_sync_translation)
 
         # Configuration
         config_menu = menubar.addMenu(_("&Configuration"))
@@ -458,7 +503,7 @@ class MainWindow(QMainWindow):
             self.act_create_db, self.act_save_db, None, self.act_import_csv, self.act_import_xlsx, None,
             self.act_export_csv, self.act_export_xlsx, None, self.act_exit_app])
         self._add_toolbar("editToolBar", _("Edit"), [self.act_undo, self.act_redo])
-        self._add_toolbar("toolsToolBar", _("Tools"), [self.act_pochettes, self.act_translate_xlsx])
+        self._add_toolbar("toolsToolBar", _("Tools"), [self.act_translate_db])
         self._add_toolbar("helpToolBar", _("Help"), [self.act_config, self.act_help, self.act_about])
 
     def change_language(self, lang: str):
@@ -597,18 +642,162 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, _("Success"), _("New SQLite database '{name}.db' created successfully.").format(name=country))
 
     def open_db_info(self):
+        """File > Database Information: the tab of the same name."""
+        self.tabs.setCurrentWidget(self.info_tab)
+
+    # ------------------------------------------------------------------
+    # SQLite <-> Access
+    # ------------------------------------------------------------------
+    def _update_convert_action(self):
+        if hasattr(self, "act_convert_format"):
+            self.act_convert_format.setText(_("Convert to SQLite / Synchronise...") if self.current_db_type == "access"
+                                            else _("Convert to Access / Synchronise..."))
+
+    def convert_other_format(self):
+        """The open database copied to the other format (SQLite <-> Access), or synchronised with it."""
         if not self.db_adapter:
             return
-        dialog = DatabaseInfoDialog(self.db_adapter, self.current_country, self)
-        if dialog.exec() != QDialog.DialogCode.Accepted or not dialog.updated_info:
+        title = self.act_convert_format.text().rstrip(".")
+        if self.is_dirty:
+            reply = QMessageBox.question(self, title, _("The database has unsaved changes: they must be saved first. "
+                                                        "Save them now?"),
+                                         QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+            if reply != QMessageBox.StandardButton.Yes or not self.save_changes():
+                return
+        src_kind = self.current_db_type
+        dst_kind = "access" if src_kind == "sqlite" else "sqlite"
+        fmt = "Microsoft Access" if dst_kind == "access" else "SQLite"
+        name = self.current_country
+        dst_path = self.db_dir / (name + (".mdb" if dst_kind == "access" else ".db"))
+        if dst_kind == "access" and not DatabaseConverter.access_available():
+            self.show_access_warning_popup()
             return
-        old = {k: str(v if v is not None else "") for k, v in dialog.info_data.items()}
-        new = {k: v for k, v in dialog.updated_info.items() if k not in dialog.missing_cols}
-        if any(old.get(k, "") != v for k, v in new.items()):
-            # Saved with the other changes (File > Save), and undoable
-            self.undo_stack.push(UpdateDbInfoCommand(self, new, _("Database Information")))
+        existed = dst_path.exists()
+        if not existed:
+            reply = QMessageBox.question(
+                self, title, _("Convert the database '{name}' to the {format} format? The file {file} is created in "
+                               "the Databases folder; the current database is not changed.").format(
+                    name=name, format=fmt, file=dst_path.name),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+            if reply != QMessageBox.StandardButton.Yes:
+                return
+        dst = None
+        try:
+            if not existed and dst_kind == "access":
+                DatabaseConverter.create_access_file(dst_path)
+            dst = DatabaseConverter.open_side(dst_path, dst_kind)
+            plan = DatabaseConverter.ConversionPlan(DatabaseConverter.Side(self.db_adapter.conn, src_kind), dst)
+            delete_missing = False
+            if existed:
+                if plan.empty:
+                    QMessageBox.information(self, title, _("The {format} version of '{name}' is already identical.").format(
+                        format=fmt, name=name))
+                    return
+                delete_missing = self._ask_format_sync(title, fmt, name, plan)
+                if delete_missing is None:
+                    return
+                backup = self._copy_to_backup(dst_path)
+            progress = QProgressDialog(_("Copying..."), "", 0, 0, self)
+            progress.setCancelButton(None)
+            progress.setWindowModality(Qt.WindowModality.WindowModal)
+            progress.setMinimumDuration(300)
+            def step(table, done, total):
+                progress.setLabelText(f"{table}: {done} / {total}")
+                QApplication.processEvents()
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            try:
+                plan.apply(delete_missing, step)
+            finally:
+                QApplication.restoreOverrideCursor()
+                progress.close()
+        except Exception as e:  # noqa: BLE001 - driver, locked file, refused value
+            if dst is not None:
+                dst.conn.close()
+                dst = None
+            if not existed:
+                try:
+                    dst_path.unlink()
+                except OSError:
+                    pass
+            QMessageBox.critical(self, title, _("The operation failed; nothing was written:") + f"\n{e}")
+            return
+        finally:
+            if dst is not None:
+                dst.conn.close()
+        if existed:
+            QMessageBox.information(self, title, _("The {format} version of '{name}' is synchronised: {new} record(s) "
+                                                   "added, {changed} updated.").format(
+                format=fmt, name=name, new=len(plan.new), changed=len(plan.changed))
+                + "\n" + _("Copy of the previous version: {name}").format(name=f"Backup/{backup.name}"))
+            return
+        reply = QMessageBox.question(
+            self, title, _("The database '{name}' was created in the {format} format. Switch to the {format} mode "
+                           "now?").format(name=name, format=fmt),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        if reply == QMessageBox.StandardButton.Yes:
+            self.switch_db_type(dst_kind, name)
+
+    def _ask_format_sync(self, title, fmt, name, plan):
+        """True / False: delete the records missing from the source; None: cancelled."""
+        from PyQt6.QtWidgets import QCheckBox
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle(title)
+        box.setText(_("The {format} version of '{name}' already exists. Synchronise it with the open database?").format(
+            format=fmt, name=name))
+        lines = [_("{count} new record(s) to add.").format(count=len(plan.new)),
+                 _("{count} record(s) to update.").format(count=len(plan.changed))]
+        if plan.create:
+            lines.append(_("Tables to create: {names}.").format(names=", ".join(plan.create)))
+        if plan.small:
+            lines.append(_("Copied again whole: {names}.").format(names=", ".join(plan.small)))
+        if plan.duplicates:
+            lines.append(_("Some keys are used by several records: the table of the stamps is copied again whole."))
+        box.setInformativeText("\n".join("• " + line for line in lines))
+        check = None
+        if plan.missing and not plan.duplicates:
+            check = QCheckBox(_("Also delete the {count} record(s) missing from the open database").format(
+                count=len(plan.missing)))
+            box.setCheckBox(check)
+        btn_ok = box.addButton(_("Synchronise"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(_("Cancel"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(btn_ok)
+        box.exec()
+        if box.clickedButton() is not btn_ok:
+            return None
+        return bool(check and check.isChecked())
+
+    def _copy_to_backup(self, path):
+        import datetime as _dt
+        import shutil as _shutil
+        folder = self.db_dir / "Backup"
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / f"{path.stem} {_dt.datetime.now():%Y-%m-%d %H-%M-%S}{path.suffix}"
+        _shutil.copy2(path, target)
+        return target
+
+    def switch_db_type(self, db_type, select=None):
+        """SQLite <-> Access mode, as in the settings (remembered)."""
+        if not self._check_master_unsaved():
+            return
+        self.config_manager.save_config(db_type=db_type)
+        self.current_db_type = db_type
+        self._update_convert_action()
+        self._load_country_list(select=select)
+        self._open_master()
+
+    def refresh_db_info_views(self):
+        """Language next to the country, and the Database Information tab."""
+        self.update_language_label()
+        if hasattr(self, "info_tab"):
+            self.info_tab.refresh()
+
+    def synchronise_translation(self):
+        """Tools > Synchronise a Translation."""
+        TranslationSync.synchronise_current(self)
 
     def _load_country_list(self, select=None):
+        self._update_convert_action()
         """Fill the country list and open a database: 'select', else the last one used."""
         self.combo_country.blockSignals(True)
         self.combo_country.clear()
@@ -620,7 +809,18 @@ class MainWindow(QMainWindow):
         self.combo_country.blockSignals(False)
         self.act_create_db.setEnabled(self.current_db_type == "sqlite")
         if self.available_countries:
-            self._on_country_changed(self.combo_country.currentIndex())
+            first = self.combo_country.currentIndex()
+            self._on_country_changed(first)
+            # Nothing open (e.g. the last database is damaged): the next one that opens
+            for other in range(self.combo_country.count()):
+                if self.db_adapter is not None:
+                    break
+                if other == first:
+                    continue
+                self.combo_country.blockSignals(True)
+                self.combo_country.setCurrentIndex(other)
+                self.combo_country.blockSignals(False)
+                self._on_country_changed(other)
 
     def _on_country_changed(self, index):
         if not self._check_unsaved_changes():
@@ -639,16 +839,30 @@ class MainWindow(QMainWindow):
             self.show_access_warning_popup()
             self.current_db_type = "sqlite"
 
+        # The new database is opened first: if it cannot be, the current one stays open
+        db_type = self.current_db_type
+        try:
+            try:
+                new_adapter = CountryDatabaseAdapter(country_name, self.db_dir, db_type)
+            except RuntimeError:     # Access drivers missing
+                self.show_access_warning_popup()
+                db_type = "sqlite"
+                new_adapter = CountryDatabaseAdapter(country_name, self.db_dir, db_type)
+        except Exception as e:  # noqa: BLE001 - locked, damaged or not a catalogue
+            QMessageBox.critical(
+                self, _("Database Error"),
+                _("The database '{name}' could not be opened:").format(name=country_name) + f"\n{e}")
+            self.combo_country.blockSignals(True)
+            if self.current_country:
+                self.combo_country.setCurrentText(self.current_country)
+            self.combo_country.blockSignals(False)
+            return
+
+        self.current_db_type = db_type
         self.current_country = country_name
         if self.db_adapter:
             self.db_adapter.close()
-
-        try:
-            self.db_adapter = CountryDatabaseAdapter(country_name, self.db_dir, self.current_db_type)
-        except RuntimeError:
-            self.show_access_warning_popup()
-            self.current_db_type = "sqlite"
-            self.db_adapter = CountryDatabaseAdapter(country_name, self.db_dir, "sqlite")
+        self.db_adapter = new_adapter
 
         self.undo_stack.clear()
         self.is_dirty = False
@@ -663,6 +877,7 @@ class MainWindow(QMainWindow):
             combo.blockSignals(False)
         self.reload_filters_and_table()
         self._restore_last_type()
+        self.refresh_db_info_views()
         self._update_dirty_state(True)
 
     # ------------------------------------------------------------------
@@ -762,6 +977,9 @@ class MainWindow(QMainWindow):
         new_data = list(old_data)
         new_data[field] = new_value
         new_data = tuple(new_data)
+        if field == F_NBR:
+            # New number: new sequence, as the Access function GenerateSequence computes it
+            new_data = ClipboardPaste.with_sequence(new_data)
         # Deferred: the row is updated by the command, not inside the editor's commit
         def update():
             if self.records_are_valid([new_data]):
@@ -800,8 +1018,8 @@ class MainWindow(QMainWindow):
         lines = []
         for number, record in enumerate(records, start=first_row_number):
             for _field, column, value, reason in self.db_adapter.check_record(record):
-                lines.append(_("Row {row}, column {column}: '{value}' ({reason})").format(
-                    row=number, column=column, value=value, reason=reason))
+                lines.append(_("Row {row} (N° {nbr}), column {column}: '{value}' ({reason})").format(
+                    row=number, nbr=record[F_NBR], column=column, value=value, reason=reason))
         if not lines:
             return True
         shown = lines[:15]
@@ -858,6 +1076,20 @@ class MainWindow(QMainWindow):
             values, self.db_adapter.get_max_key() + 1, self._paste_defaults())
         if not self.records_are_valid(records):
             return
+
+        # Rows already in the catalogue (same number, type and sub-number)
+        duplicates = self._pasted_duplicates(records)
+        if duplicates:
+            choice = self._ask_duplicates(records, duplicates)
+            if choice is None:
+                return
+            if choice == "skip":
+                values = [v for i, v in enumerate(values) if i not in duplicates]
+                if not values:
+                    self.statusBar().showMessage(_("Nothing pasted: every row is already in the catalogue."), 8000)
+                    return
+                records = ClipboardPaste.build_records(
+                    values, self.db_adapter.get_max_key() + 1, self._paste_defaults())
         from UndoCommands import ImportStampsCommand
         self.undo_stack.push(ImportStampsCommand(self, records, [], _("Paste")))
         self.select_stamp(records[0][F_KEY], show_hidden=True)
@@ -865,6 +1097,52 @@ class MainWindow(QMainWindow):
         if ignored:
             message += " " + _("{count} cell(s) outside the table columns ignored.").format(count=ignored)
         self.statusBar().showMessage(message, 10000)
+
+    @staticmethod
+    def _identity(record):
+        return tuple(record[f].strip().casefold() for f in (F_NBR, F_TYPE, F_SUB_NBR))
+
+    def _pasted_duplicates(self, records):
+        """Indexes of the pasted records whose number, type and sub-number are already
+        in the catalogue or in an earlier pasted row (rows without number are not checked)."""
+        seen = {self._identity(r) for r in self.model.records() if r[F_NBR].strip()}
+        duplicates = set()
+        for index, record in enumerate(records):
+            if not record[F_NBR].strip():
+                continue
+            identity = self._identity(record)
+            if identity in seen:
+                duplicates.add(index)
+            seen.add(identity)
+        return duplicates
+
+    def _ask_duplicates(self, records, duplicates):
+        """'add', 'skip' or None (cancel)."""
+        lines = []
+        for index in sorted(duplicates)[:10]:
+            record = records[index]
+            label = " ".join(p for p in (record[F_NBR], record[F_SUB_NBR]) if p)
+            lines.append(_("Row {row}: N° {nbr} ({type})").format(row=index + 1, nbr=label, type=record[F_TYPE]))
+        if len(duplicates) > 10:
+            lines.append(_("... and {count} other row(s).").format(count=len(duplicates) - 10))
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle(_("Paste"))
+        box.setText(_("{count} pasted row(s) have the same number, type and sub-number as a record "
+                      "already in the catalogue:").format(count=len(duplicates)))
+        box.setInformativeText("\n".join(lines))
+        btn_add = box.addButton(_("Add them anyway"), QMessageBox.ButtonRole.AcceptRole)
+        btn_skip = box.addButton(_("Skip these rows"), QMessageBox.ButtonRole.ActionRole)
+        btn_cancel = box.addButton(_("Cancel"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(btn_skip)
+        box.setEscapeButton(btn_cancel)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is btn_add:
+            return "add"
+        if clicked is btn_skip:
+            return "skip"
+        return None
 
     def refresh_filter_lists(self):
         """Type and year lists after a change (a new type or year may appear or disappear).
@@ -915,6 +1193,9 @@ class MainWindow(QMainWindow):
                              (F_SUB_NBR, self.edit_sub_nbr.text())):
             new_stamp_data[field] = value.strip()
         new_stamp_data = tuple(new_stamp_data)
+        if new_stamp_data[F_NBR] != old_stamp_data[F_NBR]:
+            # New number: new sequence, as the Access function GenerateSequence computes it
+            new_stamp_data = ClipboardPaste.with_sequence(new_stamp_data)
         if new_stamp_data != old_stamp_data and self.records_are_valid([new_stamp_data]):
             self.undo_stack.push(UpdateStampCommand(self, old_stamp_data[F_KEY], old_stamp_data, new_stamp_data))
 
@@ -975,15 +1256,45 @@ class MainWindow(QMainWindow):
 
     def _update_dirty_state(self, is_clean):
         self.is_dirty = not is_clean
-        prefix = "*" if self.is_dirty else ""
-        country = f" - {self.current_country}" if self.current_country else ""
-        self.setWindowTitle(f"{prefix}{self._base_title()}{country}")
+        if hasattr(self, "tabs"):
+            self._update_titles()
+        else:
+            self.setWindowTitle(self._base_title())
 
-    def save_changes(self):
-        if self.db_adapter and self.is_dirty:
+    def save_changes(self) -> bool:
+        """Write the pending changes. The first save of a database in a session
+        first keeps a copy of its previous version in Databases/Backup.
+        Returns False if nothing could be written (the changes stay pending)."""
+        if not (self.db_adapter and self.is_dirty):
+            return True
+        backup_note = ""
+        path = str(self.db_adapter.path)
+        if path not in self._backed_up:
+            try:
+                target = self.db_adapter.backup()
+                self._backed_up.add(path)
+                backup_note = "\n\n" + _("Copy of the previous version: {name}").format(
+                    name=f"Backup/{target.name}")
+            except Exception as e:  # noqa: BLE001 - disk full, locked file...
+                reply = QMessageBox.question(
+                    self, _("Backup"),
+                    _("The backup copy of the database could not be made:") + f"\n{e}\n\n"
+                    + _("Save the changes anyway?"),
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No)
+                if reply != QMessageBox.StandardButton.Yes:
+                    return False
+        try:
             self.db_adapter.commit()
-            self.undo_stack.setClean()
-            QMessageBox.information(self, _("Saved"), _("Database changes saved successfully."))
+        except Exception as e:  # noqa: BLE001 - Access file locked, read-only file...
+            QMessageBox.critical(
+                self, _("Save Error"),
+                _("The changes could not be saved:") + f"\n{e}\n\n"
+                + _("They are still pending: close the other programs using this database, then save again."))
+            return False
+        self.undo_stack.setClean()
+        QMessageBox.information(self, _("Saved"), _("Database changes saved successfully.") + backup_note)
+        return True
 
     def _check_unsaved_changes(self) -> bool:
         if self.is_dirty:
@@ -993,8 +1304,7 @@ class MainWindow(QMainWindow):
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No | QMessageBox.StandardButton.Cancel
             )
             if reply == QMessageBox.StandardButton.Yes:
-                self.save_changes()
-                return True
+                return self.save_changes()      # not saved: stay on this database
             elif reply == QMessageBox.StandardButton.Cancel:
                 return False
         return True
@@ -1017,38 +1327,267 @@ class MainWindow(QMainWindow):
 
     def _load_stamp_image(self, stamp_nbr, stamp_type, stamp_sub_nbr=""):
         rel_filename = self.getPhotoName(stamp_nbr, stamp_type, stamp_sub_nbr)
-        possible_folders = [
-            self.base_dir / "Photos" / str(self.current_country)
-        ]
-        for folder in possible_folders:
-            found_path = self._find_file_case_insensitive(folder, rel_filename)
-            if found_path:
-                pixmap = QPixmap(str(found_path))
-                if not pixmap.isNull():
-                    scaled_pixmap = pixmap.scaledToWidth(200) if pixmap.width() > pixmap.height() else pixmap.scaledToHeight(200)
-                    self.img_label.setPixmap(scaled_pixmap)
-                    return
+        # Photos/<country>, then Photos/<original> for a translated database (France_en -> France)
+        found_path = find_photo(self.base_dir / "Photos", self.current_country, rel_filename)
+        if found_path:
+            pixmap = QPixmap(str(found_path))
+            if not pixmap.isNull():
+                scaled_pixmap = pixmap.scaledToWidth(200) if pixmap.width() > pixmap.height() else pixmap.scaledToHeight(200)
+                self.img_label.setPixmap(scaled_pixmap)
+                return
         self.img_label.setText(_("No Photo Available"))
 
+    # ------------------------------------------------------------------
+    # Tabs
+    # ------------------------------------------------------------------
+    def _on_tab_dirty(self, _dirty):
+        self._update_titles()
+
+    def _show_status(self, text):
+        self.statusBar().showMessage(text, 10000)
+
+    def _master_tabs(self):
+        return (self.glossary_tab, self.pochettes_tab)
+
+    def _current_master_tab(self):
+        widget = self.tabs.currentWidget() if hasattr(self, "tabs") else None
+        return widget if widget in self._master_tabs() else None
+
+    def _on_tab_changed(self, _index=None):
+        if not hasattr(self, "act_convert_access"):     # tabs built before the menus
+            return
+        tab = self._current_master_tab()
+        self.undo_group.setActiveStack(tab.undo_stack if tab else self.undo_stack)
+        on_stamps = tab is None
+        # Actions of the stamp catalogue only
+        for act in (self.act_convert_access, self.act_convert_format, self.act_db_info, self.act_recalc_seq,
+                    self.act_translate_db,
+                    self.act_sync_translation):
+            act.setEnabled(on_stamps)
+        self.act_create_db.setEnabled(on_stamps and self.current_db_type == "sqlite")
+        # Import / export: stamps, or the glossary; nothing for the mount boxes
+        for act in (self.act_import_csv, self.act_import_xlsx, self.act_export_csv, self.act_export_xlsx):
+            act.setEnabled(tab is not self.pochettes_tab)
+        self._update_titles()
+
+    def _update_titles(self):
+        """'*' on the tabs with unsaved changes, and in the title for the active one."""
+        if not hasattr(self, "tabs"):
+            return
+        labels = ((self.tabs.widget(0), _("Stamps"), self.is_dirty),
+                  (getattr(self, "info_tab", None), _("Database Information"), self.is_dirty),   # same database
+                  (self.glossary_tab, _("Glossary"), self.glossary_tab.is_dirty),
+                  (self.pochettes_tab, _("Mount Boxes"), self.pochettes_tab.is_dirty))
+        for widget, label, dirty in labels:
+            index = self.tabs.indexOf(widget) if widget is not None else -1
+            if index >= 0:
+                self.tabs.setTabText(index, f"{label} *" if dirty else label)
+        tab = self._current_master_tab()
+        if tab is None:
+            subject, dirty = self.current_country or "", self.is_dirty
+        else:
+            subject, dirty = self.tabs.tabText(self.tabs.currentIndex()).rstrip(" *"), tab.is_dirty
+        prefix = "*" if dirty else ""
+        self.setWindowTitle(f"{prefix}{self._base_title()}" + (f" - {subject}" if subject else ""))
+
+    def save_current(self):
+        """File > Save: the changes of the active tab."""
+        tab = self._current_master_tab()
+        return tab.save() if tab else self.save_changes()
+
+    def _paste_rows_current(self):
+        tab = self._current_master_tab()
+        if tab is None:
+            self.paste_rows()
+        elif tab.view.hasFocus():
+            tab.paste()
+
+    def _delete_rows_current(self):
+        tab = self._current_master_tab()
+        if tab is None:
+            self._on_delete_stamp_record()
+        else:
+            tab.delete_selected()
+
+    def _select_all(self):
+        tab = self._current_master_tab()
+        (tab.view if tab else self.table).selectAll()
+
+    def _open_master(self):
+        """Open the master database of the current type for the Glossary and Mount boxes tabs.
+        A glossary of the first version (column english) is converted after confirmation."""
+        if self.master is not None:
+            self.master.close()
+            self.master = None
+        try:
+            master = MasterDatabase(self.db_dir, self.current_db_type)
+        except Exception as e:  # noqa: BLE001 - missing master.mdb, driver...
+            text = _("The master database could not be opened:") + f" {e}"
+            self.glossary_tab.set_master(None, message=text)
+            self.pochettes_tab.set_master(None, message=text)
+            self._update_titles()
+            return
+        self.master = master
+        self.pochettes_tab.set_master(master)
+        try:
+            state = master.glossary_state()
+        except Exception as e:  # noqa: BLE001 - unexpected columns
+            self.glossary_tab.set_master(None, message=str(e))
+            self._update_titles()
+            return
+        if state == "old":
+            reply = QMessageBox.question(
+                self, _("Glossary"),
+                _("The table glossary of the master database has the first layout (column english). "
+                  "It must be converted: the column english becomes translation, with the language 'en'. "
+                  "A copy of the database is made first. Convert it now?"),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+            if reply != QMessageBox.StandardButton.Yes:
+                self.glossary_tab.set_master(None, message=_("The glossary is not available until the table is converted."))
+                self._update_titles()
+                return
+            try:
+                target = master.backup()
+                self._backed_up.add(str(master.path))
+                master.migrate_glossary()
+            except Exception as e:  # noqa: BLE001
+                QMessageBox.critical(self, _("Glossary"), _("The table could not be converted:") + f"\n{e}")
+                self.glossary_tab.set_master(None, message=str(e))
+                self._update_titles()
+                return
+            self.statusBar().showMessage(
+                _("Glossary converted. Copy of the previous version: {name}").format(name=f"Backup/{target.name}"), 15000)
+        if state == "missing":
+            self.glossary_tab.set_master(master, table_missing=True, message=_(
+                "The master database has no glossary yet: it is created at the first save. "
+                "Use Import... to load the Excel glossary."))
+        else:
+            self.glossary_tab.set_master(master)
+        self._update_titles()
+
+    def reload_master(self) -> bool:
+        """New database type: the master database changes (pending changes first)."""
+        if not self._check_master_unsaved():
+            return False
+        self._open_master()
+        return True
+
+    def _check_master_unsaved(self) -> bool:
+        for tab in (self.glossary_tab, self.pochettes_tab):
+            if not tab.is_dirty:
+                continue
+            index = self.tabs.indexOf(tab)
+            self.tabs.setCurrentIndex(index)
+            reply = QMessageBox.question(
+                self, _("Unsaved Changes"),
+                _("The tab {name} has unsaved changes. Do you want to save them now?").format(
+                    name=self.tabs.tabText(index).rstrip(" *")),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No | QMessageBox.StandardButton.Cancel)
+            if reply == QMessageBox.StandardButton.Cancel:
+                return False
+            if reply == QMessageBox.StandardButton.Yes and not tab.save():
+                return False
+        return True
+
     def import_csv(self):
+        if self._current_master_tab() is self.glossary_tab:
+            return self.glossary_tab.import_file()
         ImportExport.import_csv(self)
 
     def export_csv(self):
+        if self._current_master_tab() is self.glossary_tab:
+            return self.glossary_tab.export_file()
         ImportExport.export_csv(self)
 
     def import_xlsx(self):
+        if self._current_master_tab() is self.glossary_tab:
+            return self.glossary_tab.import_file()
         ImportExport.import_xlsx(self)
 
     def export_xlsx(self):
+        if self._current_master_tab() is self.glossary_tab:
+            return self.glossary_tab.export_file()
         ImportExport.export_xlsx(self)
 
-    def translate_xlsx_catalogue(self):
-        translateXLSXDatabase.translate_xlsx_interactive(self)
+    def translate_database(self):
+        """Tools > Translate the Current Database: glossary + DeepL, into '<database>_<language>'."""
+        TranslateDatabase.translate_current_database(self)
 
-    def open_pochettes(self):
-        """Manage the mount boxes (table StampBox of the master database) used by Stamp Album."""
-        from SDPochettes import PochettesDialog
-        PochettesDialog(self.db_dir, self.current_db_type, self).exec()
+    def refresh_country_list(self):
+        """New database file (translation...): the list is filled again, the open database stays."""
+        self.available_countries = self._detect_available_countries()
+        self.combo_country.blockSignals(True)
+        self.combo_country.clear()
+        self.combo_country.addItems(self.available_countries)
+        if self.current_country:
+            self.combo_country.setCurrentText(self.current_country)
+        self.combo_country.blockSignals(False)
+
+    def update_language_label(self):
+        """Language of the open database (db_info.Language), shown next to the country."""
+        if not hasattr(self, "lbl_db_language"):
+            return
+        code = ""
+        if self.db_adapter:
+            try:
+                info, _missing = self.db_adapter.get_db_info()
+                code = str(info.get("Language") or "").strip()
+            except Exception:  # noqa: BLE001
+                code = ""
+        self.lbl_db_language.setText(TranslateDatabase.language_label(code) if code else _("not set"))
+
+    def recalculate_sequences(self):
+        """Sequence and ascii_seq of every record computed again from its number,
+        as the Access function GenerateSequence does. One undoable step."""
+        if not self.db_adapter:
+            return
+        updates = []
+        for record in self.model.records():
+            new = ClipboardPaste.with_sequence(record)
+            if new != record:
+                updates.append((record, new))
+        if not updates:
+            QMessageBox.information(self, _("Recalculate All Sequences"),
+                                    _("All the sequences already match the catalogue numbers."))
+            return
+        reply = QMessageBox.question(
+            self, _("Recalculate All Sequences"),
+            _("{count} record(s) will get the sequence computed from their number "
+              "(as the Access function GenerateSequence). Continue?").format(count=len(updates))
+            + "\n" + _("Ctrl+Z cancels it; nothing is written before you save."),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+
+        # Sequences that the database cannot hold (e.g. digits of '123-124-125-126' put
+        # together, too large for a Long Integer column): these records are left as they are
+        refused = []
+        for old, new in updates:
+            for _field, column, value, reason in self.db_adapter.check_record(new):
+                refused.append((old, _("N° {nbr}, column {column}: '{value}' ({reason})").format(
+                    nbr=old[F_NBR], column=column, value=value, reason=reason)))
+        if refused:
+            refused_keys = {old[F_KEY] for old, _line in refused}
+            updates = [(old, new) for old, new in updates if old[F_KEY] not in refused_keys]
+            lines = [line for _old, line in refused[:15]]
+            if len(refused) > 15:
+                lines.append(_("... and {count} other problem(s).").format(count=len(refused) - 15))
+            text = (_("These records cannot get the computed sequence and are left unchanged:")
+                    + "\n\n" + "\n".join(lines))
+            if not updates:
+                QMessageBox.warning(self, _("Recalculate All Sequences"), text)
+                return
+            reply = QMessageBox.question(
+                self, _("Recalculate All Sequences"),
+                text + "\n\n" + _("Recalculate the {count} other record(s)?").format(count=len(updates)),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+            if reply != QMessageBox.StandardButton.Yes:
+                return
+
+        from UndoCommands import ImportStampsCommand
+        self.undo_stack.push(ImportStampsCommand(self, [], updates, _("Recalculate All Sequences")))
+        self.statusBar().showMessage(
+            _("{count} sequence(s) recalculated (Ctrl+Z to cancel).").format(count=len(updates)), 10000)
 
     def retranslate_ui(self):
         """Rebuild the window in the current language, without closing the database:
@@ -1067,6 +1606,10 @@ class MainWindow(QMainWindow):
             self.removeToolBar(toolbar)
             toolbar.deleteLater()
         old_central = self.centralWidget()
+        current_tab = self.tabs.currentIndex()
+        for tab in self._master_tabs():          # kept: their data and undo history survive
+            self.tabs.removeTab(self.tabs.indexOf(tab))
+            tab.setParent(None)
         self._init_ui()
         self._init_menubar()
         self._init_toolbar()
@@ -1099,6 +1642,11 @@ class MainWindow(QMainWindow):
             self.edit_search_nbr.setText(search_text)
             self.edit_search_nbr.blockSignals(False)
             self._apply_filters(keep_key=selected[F_KEY] if selected else None)
+        for tab in self._master_tabs():
+            tab.retranslate()
+        self.refresh_db_info_views()
+        self.tabs.setCurrentIndex(current_tab)
+        self._on_tab_changed()
         self._update_dirty_state(self.undo_stack.isClean())
 
     def open_config(self):
@@ -1118,10 +1666,14 @@ class MainWindow(QMainWindow):
         dialog.exec()
 
     def closeEvent(self, event):
-        if self._check_unsaved_changes():
+        if self._check_unsaved_changes() and self._check_master_unsaved():
             self._save_column_widths()      # same widths at the next start
+            for tab in self._master_tabs():
+                tab.remember_filters()
             if self.db_adapter:
                 self.db_adapter.close()
+            if self.master is not None:
+                self.master.close()
             event.accept()
         else:
             event.ignore()

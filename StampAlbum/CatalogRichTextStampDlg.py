@@ -9,7 +9,7 @@ Author: Boris du Reau
 """
 
 from PyQt6.QtCore import Qt
-from PhotoNames import photo_name
+from PhotoNames import photo_name, find_photo
 from PyQt6 import QtGui
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel,
@@ -372,16 +372,11 @@ class CatalogRichTextStampDlg(QDialog):
             # Resolve image path
             stampSubNbr = retStampInfo[6]
             photoName = self.getPhotoName(str(stampNbr), str(stampType), stampSubNbr)
-            folder_path = get_photos_dir() / self.currentCountry
-            photo_path = folder_path / photoName
+            # Photos/<country>, then Photos/<original> for a translated database (France_en -> France)
+            photo_path = find_photo(get_photos_dir(), self.currentCountry, photoName)
 
-            if not photo_path.is_file() and folder_path.is_dir():
-                target_name_lower = photoName.lower()
-                matching_file = next((f for f in folder_path.iterdir() if f.name.lower() == target_name_lower), None)
-                if matching_file:
-                    photo_path = matching_file
-
-            if not photo_path.is_file():
+            # Fallback to blank placeholder image if not found
+            if photo_path is None:
                 photo_path = get_images_dir() / "blanc.jpg"
 
             self.fullPhotoPath = str(photo_path)

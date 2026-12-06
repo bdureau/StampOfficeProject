@@ -37,3 +37,9 @@ msgstr ""
 
 msgid "value required"
 msgstr ""
+
+msgid "The Stamp_List table has no column {names}."
+msgstr ""
+
+msgid "number too large for this column, maximum {max}"
+msgstr ""

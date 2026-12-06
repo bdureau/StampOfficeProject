@@ -15,7 +15,9 @@ Author: Boris du Reau
 Date: 2026-10-31
 """
 
+import re
 import sqlite3
+from functools import lru_cache
 from pathlib import Path
 
 from SCAppLanguage import _, translations_in_all_languages
@@ -107,18 +109,52 @@ def open_catalogue(db_dir: Path, country: str, db_type: str = "sqlite"):
     return sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
 
 
+@lru_cache(maxsize=65536)
+def _natural_key(text: str):
+    return tuple((0, int(part), "") if part.isdigit() else (1, 0, part.lower())
+                 for part in re.split(r"(\d+)", text) if part)
+
+
+def natural_key(text):
+    """'2' before '10', 'A 12' after 'A 2' when sorting catalogue numbers."""
+    return _natural_key(str(text if text is not None else ""))
+
+
+def _number_or_none(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def catalogue_order(sequence, ascii_seq, nbr, sub_nbr=None):
+    """Sort key of the catalogue order: the sequence computed by StampDatabase,
+    then the number in natural order. Records without a sequence come last
+    (instead of first, as SQL sorts NULL values), and the same order is
+    obtained with SQLite and with Access."""
+    seq = _number_or_none(sequence)
+    return (seq is None, seq if seq is not None else 0.0, str(ascii_seq or ""),
+            natural_key(nbr), natural_key("" if sub_nbr in (None, "None") else sub_nbr))
+
+
+def has_sub_number(sub_nbr) -> bool:
+    return str(sub_nbr if sub_nbr is not None else "").strip() not in ("", "None")
+
+
 def number_to_key_map(conn) -> dict:
     """Catalogue number -> record key. For a number shared by several records
     (sub-numbers, variants) the main record is chosen: no sub-number first,
     then the catalogue order."""
     cur = conn.cursor()
-    cur.execute("SELECT nbr, key, sub_nbr FROM Stamp_List ORDER BY sequence, ascii_seq, nbr")
+    # Names between brackets: key, type, year... are reserved words of Access
+    cur.execute("SELECT [nbr], [key], [sub_nbr], [sequence], [ascii_seq] FROM [Stamp_List]")
+    rows = sorted(cur.fetchall(), key=lambda r: catalogue_order(r[3], r[4], r[0], r[2]))
     best = {}
-    for nbr, key, sub_nbr in cur.fetchall():
+    for nbr, key, sub_nbr, _seq, _ascii in rows:
         if nbr is None or key is None:
             continue
         nbr, key = str(nbr), str(key)
-        has_sub = str(sub_nbr or "").strip() not in ("", "None")
+        has_sub = has_sub_number(sub_nbr)
         if nbr not in best or (best[nbr][1] and not has_sub):
             best[nbr] = (key, has_sub)
     return {nbr: key for nbr, (key, _has_sub) in best.items()}
@@ -282,6 +318,11 @@ class CollectionManagerDB:
         self.conn.commit()
         return self.cursor.lastrowid
 
+    def rename_collection(self, collection_id: int, name: str):
+        """Rename a collection (sqlite3.IntegrityError if the name is already used)."""
+        self.cursor.execute("UPDATE collections SET name = ? WHERE id = ?", (name, collection_id))
+        self.conn.commit()
+
     def delete_collection(self, collection_id: int):
         """Delete a collection and all associated stamp items."""
         self.cursor.execute("DELETE FROM collections WHERE id = ?", (collection_id,))
@@ -314,6 +355,32 @@ class CollectionManagerDB:
                             (collection_id, str(stamp_key)))
         self.conn.commit()
 
+    def apply_items(self, collection_id: int, changes: dict):
+        """Several stamps at once, in one transaction (used by Save, the changes of
+        status of a selection, Undo and Redo).
+        changes: {record key: (number, item)}; item is (status, condition, quantity,
+        price, notes), or None to remove the stamp from the collection."""
+        try:
+            for key, (nbr, item) in changes.items():
+                if item is None:
+                    self.cursor.execute("DELETE FROM collection_items WHERE collection_id = ? AND stamp_key = ?",
+                                        (collection_id, str(key)))
+                else:
+                    status, condition, quantity, price, notes = item
+                    self.cursor.execute("""
+                        INSERT INTO collection_items (collection_id, stamp_key, stamp_nbr, status, condition,
+                                                      quantity, purchase_price, notes)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(collection_id, stamp_key) DO UPDATE SET
+                            stamp_nbr = excluded.stamp_nbr, status = excluded.status,
+                            condition = excluded.condition, quantity = excluded.quantity,
+                            purchase_price = excluded.purchase_price, notes = excluded.notes
+                    """, (collection_id, str(key), str(nbr), status, condition, quantity, price, notes))
+            self.conn.commit()
+        except sqlite3.Error:
+            self.conn.rollback()
+            raise
+
     def get_collection_items(self, collection_id: int):
         """Saved items of a collection: {record key: (status, condition, quantity, price, notes)}."""
         self.cursor.execute("""
@@ -329,50 +396,112 @@ class CollectionManagerDB:
 
 
 class CountryCatalogueDB:
-    """Read-only database manager for country-specific stamp catalogues."""
+    """Read-only database manager for country-specific stamp catalogues.
+
+    Records returned by get_stamps():
+        (nbr, year, type, valuecolor, stampDescription, key, sub_nbr, stampDescription1)
+    in the catalogue order (see catalogue_order)."""
+
+    # Column names between brackets: key, type, year... are reserved words of Access
+    _COLUMNS = ("[nbr], [year], [type], [valuecolor], [stampDescription], [key], [sub_nbr], "
+                "[stampDescription1], [sequence], [ascii_seq]")
 
     def __init__(self, country: str, db_dir: Path, db_type: str = "sqlite"):
         self.country = country
+        self.db_dir = Path(db_dir)
+        self.db_type = db_type
         # Read-only: SQLite (.db) or Microsoft Access (.mdb / .accdb) as configured
         self.conn = open_catalogue(db_dir, country, db_type)
         self.db_path = catalogue_path(db_dir, country, db_type)
         self.cursor = self.conn.cursor()
+        self.info = self._read_info()
+        self.origin = self._find_origin()
 
+    # --- description of the catalogue ------------------------------------
+    def _table_names(self):
+        try:
+            if isinstance(self.conn, sqlite3.Connection):
+                return {r[0].lower() for r in
+                        self.conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            return {r.table_name.lower() for r in self.conn.cursor().tables(tableType="TABLE")}
+        except Exception:   # noqa: BLE001 - driver without the list of tables
+            return set()
+
+    def _read_info(self) -> dict:
+        """First row of db_info ({'Country': ..., 'Language': ...}), {} if none."""
+        if "db_info" not in self._table_names():
+            return {}
+        try:
+            cur = self.conn.cursor()
+            cur.execute("SELECT * FROM [db_info]")
+            row = cur.fetchone()
+            if not row:
+                return {}
+            return {d[0]: ("" if v is None else str(v)) for d, v in zip(cur.description, row)}
+        except Exception:   # noqa: BLE001
+            return {}
+
+    def _find_origin(self):
+        """Original catalogue of a catalogue translated by StampDatabase
+        (France_en -> France), or None. Taken from translation_info, else from the name."""
+        candidates = []
+        if "translation_info" in self._table_names():
+            try:
+                cur = self.conn.cursor()
+                cur.execute("SELECT [origin] FROM [translation_info]")
+                row = cur.fetchone()
+                if row and row[0]:
+                    candidates.append(str(row[0]))
+            except Exception:   # noqa: BLE001
+                pass
+        m = re.fullmatch(r"(.+)_([a-z]{2})", self.country)
+        if m:
+            candidates.append(m.group(1))
+        for origin in candidates:
+            if origin != self.country and catalogue_path(self.db_dir, origin, self.db_type) is not None:
+                return origin
+        return None
+
+    def display_country(self) -> str:
+        """Country shown for the collection: db_info.Country, else the catalogue name."""
+        return (self.info.get("Country") or "").strip() or self.country
+
+    def language(self) -> str:
+        return (self.info.get("Language") or "").strip()
+
+    # --- records -----------------------------------------------------------
     def load_types(self):
         """Load unique categories/types for the current country."""
-        self.cursor.execute("SELECT DISTINCT type FROM Stamp_List WHERE type IS NOT NULL ORDER BY type ASC")
-        return [row[0] for row in self.cursor.fetchall()]
+        self.cursor.execute("SELECT DISTINCT [type] FROM [Stamp_List] WHERE [type] IS NOT NULL")
+        return sorted((row[0] for row in self.cursor.fetchall()), key=lambda t: str(t).lower())
 
     def load_years(self):
         """Load unique issue years for the current country."""
-        self.cursor.execute("SELECT DISTINCT year FROM Stamp_List WHERE year IS NOT NULL ORDER BY year ASC")
-        return [row[0] for row in self.cursor.fetchall()]
+        self.cursor.execute("SELECT DISTINCT [year] FROM [Stamp_List] WHERE [year] IS NOT NULL")
+        return sorted((row[0] for row in self.cursor.fetchall()), key=natural_key)
 
     def get_stamps(self, stamp_type=None, year=None, search_nbr=None):
-        """Query stamps from catalogue with optional filters.
-        None (or the translated "All" text, for older callers) means no filter."""
-        query = """
-            SELECT nbr, year, type, valuecolor, stampDescription, key, sub_nbr
-            FROM Stamp_List
-            WHERE 1=1
-        """
+        """Query stamps from catalogue with optional filters, in the catalogue order.
+        None (or the translated "All" text, for older callers) means no filter.
+        search_nbr is looked for in the number and in both descriptions."""
+        query = f"SELECT {self._COLUMNS} FROM [Stamp_List] WHERE 1=1"
         params = []
 
         if stamp_type not in (None, "") and stamp_type != _("All"):
-            query += " AND type = ?"
+            query += " AND [type] = ?"
             params.append(stamp_type)
 
         if year not in (None, "") and year != _("All"):
-            query += " AND year = ?"
+            query += " AND [year] = ?"
             params.append(year)
 
         if search_nbr:
-            query += " AND nbr LIKE ?"
-            params.append(f"%{search_nbr}%")
+            query += " AND ([nbr] LIKE ? OR [stampDescription1] LIKE ? OR [stampDescription] LIKE ?)"
+            params += [f"%{search_nbr}%"] * 3
 
-        query += " ORDER BY sequence, ascii_seq, nbr ASC"
         self.cursor.execute(query, params)
-        return self.cursor.fetchall()
+        rows = sorted(self.cursor.fetchall(), key=lambda r: catalogue_order(r[8], r[9], r[0], r[6]))
+        return [tuple(r[:8]) for r in rows]
 
     def close(self):
         """Close database connection."""

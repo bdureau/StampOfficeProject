@@ -35,3 +35,9 @@ msgstr "{expected} attendu"
 
 msgid "value required"
 msgstr "valeur obligatoire"
+
+msgid "The Stamp_List table has no column {names}."
+msgstr "La table Stamp_List n'a pas de colonne {names}."
+
+msgid "number too large for this column, maximum {max}"
+msgstr "nombre trop grand pour cette colonne, maximum {max}"

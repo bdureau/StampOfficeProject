@@ -645,3 +645,522 @@ msgstr "Rien n'a été enregistré. Corrigez ces valeurs et recommencez :"
 
 msgid "&Delete Selected Records"
 msgstr "&Supprimer les fiches sélectionnées"
+
+msgid "Database Error"
+msgstr "Erreur de base de données"
+
+msgid "The database '{name}' could not be opened:"
+msgstr "La base « {name} » n'a pas pu être ouverte :"
+
+msgid "Copy of the previous version: {name}"
+msgstr "Copie de la version précédente : {name}"
+
+msgid "Backup"
+msgstr "Sauvegarde"
+
+msgid "The backup copy of the database could not be made:"
+msgstr "La copie de sauvegarde de la base n'a pas pu être faite :"
+
+msgid "Save the changes anyway?"
+msgstr "Enregistrer quand même les modifications ?"
+
+msgid "Save Error"
+msgstr "Erreur d'enregistrement"
+
+msgid "They are still pending: close the other programs using this database, then save again."
+msgstr "Elles sont toujours en attente : fermez les autres programmes qui utilisent cette base, puis enregistrez de nouveau."
+
+msgid "Missing Dependency"
+msgstr "Module manquant"
+
+msgid "The translation tool needs a package that is not installed: {name}"
+msgstr "L'outil de traduction a besoin d'un module qui n'est pas installé : {name}"
+
+msgid "Install it using: <code>pip install pandas deep-translator</code>"
+msgstr "Installez-le avec : <code>pip install pandas deep-translator</code>"
+
+msgid "Recalculate All Sequences..."
+msgstr "Recalculer toutes les séquences..."
+
+msgid "Recalculate All Sequences"
+msgstr "Recalculer toutes les séquences"
+
+msgid "All the sequences already match the catalogue numbers."
+msgstr "Toutes les séquences correspondent déjà aux numéros du catalogue."
+
+msgid "{count} record(s) will get the sequence computed from their number (as the Access function GenerateSequence). Continue?"
+msgstr "{count} fiche(s) vont recevoir la séquence calculée à partir de leur numéro (comme la fonction Access GenerateSequence). Continuer ?"
+
+msgid "Ctrl+Z cancels it; nothing is written before you save."
+msgstr "Ctrl+Z l'annule ; rien n'est écrit avant l'enregistrement."
+
+msgid "{count} sequence(s) recalculated (Ctrl+Z to cancel)."
+msgstr "{count} séquence(s) recalculée(s) (Ctrl+Z pour annuler)."
+
+msgid "Nothing pasted: every row is already in the catalogue."
+msgstr "Rien n'a été collé : toutes les lignes sont déjà dans le catalogue."
+
+msgid "Row {row}: N° {nbr} ({type})"
+msgstr "Ligne {row} : N° {nbr} ({type})"
+
+msgid "... and {count} other row(s)."
+msgstr "... et {count} autre(s) ligne(s)."
+
+msgid "{count} pasted row(s) have the same number, type and sub-number as a record already in the catalogue:"
+msgstr "{count} ligne(s) collée(s) ont le même numéro, type et sous-numéro qu'une fiche déjà présente dans le catalogue :"
+
+msgid "Add them anyway"
+msgstr "Les ajouter quand même"
+
+msgid "Skip these rows"
+msgstr "Ignorer ces lignes"
+
+msgid "Cancel"
+msgstr "Annuler"
+
+msgid "Row {row} (N° {nbr}), column {column}: '{value}' ({reason})"
+msgstr "Ligne {row} (N° {nbr}), colonne {column} : « {value} » ({reason})"
+
+msgid "N° {nbr}, column {column}: '{value}' ({reason})"
+msgstr "N° {nbr}, colonne {column} : « {value} » ({reason})"
+
+msgid "These records cannot get the computed sequence and are left unchanged:"
+msgstr "Ces fiches ne peuvent pas recevoir la séquence calculée et restent inchangées :"
+
+msgid "Recalculate the {count} other record(s)?"
+msgstr "Recalculer les {count} autre(s) fiche(s) ?"
+
+msgid "Section:"
+msgstr "Section :"
+
+msgid "Category:"
+msgstr "Catégorie :"
+
+msgid "Search:"
+msgstr "Recherche :"
+
+msgid "French term or translation"
+msgstr "Terme français ou traduction"
+
+msgid "Only the terms without translation"
+msgstr "Seulement les termes sans traduction"
+
+msgid "Prepare a Language..."
+msgstr "Préparer une langue..."
+
+msgid "Adds, for every French term, a line to translate in the chosen language."
+msgstr "Ajoute, pour chaque terme français, une ligne à traduire dans la langue choisie."
+
+msgid "Import..."
+msgstr "Importer..."
+
+msgid "Export..."
+msgstr "Exporter..."
+
+msgid "Row *: type a value or paste rows copied in Excel or Access (Ctrl+V) to add lines."
+msgstr "Ligne * : saisissez une valeur ou collez des lignes copiées dans Excel ou Access (Ctrl+V) pour ajouter des lignes."
+
+msgid "Import a Glossary"
+msgstr "Importer un glossaire"
+
+msgid "Excel or CSV files (*.xlsx *.xls *.csv)"
+msgstr "Fichiers Excel ou CSV (*.xlsx *.xls *.csv)"
+
+msgid "Export the Glossary"
+msgstr "Exporter le glossaire"
+
+msgid "Excel files (*.xlsx);;CSV files (*.csv)"
+msgstr "Fichiers Excel (*.xlsx);;Fichiers CSV (*.csv)"
+
+msgid "Glossary"
+msgstr "Glossaire"
+
+msgid "Nothing new: every line is already in the glossary."
+msgstr "Rien de nouveau : toutes les lignes sont déjà dans le glossaire."
+
+msgid "Add and update"
+msgstr "Ajouter et mettre à jour"
+
+msgid "Every French term already has a line in this language."
+msgstr "Chaque terme français a déjà une ligne dans cette langue."
+
+msgid "No glossary line found. The file needs at least the columns Section (or one sheet per section), Français and Traduction + Langue (or English)."
+msgstr "Aucune ligne de glossaire trouvée. Le fichier doit avoir au moins les colonnes Section (ou un onglet par section), Français et Traduction + Langue (ou English)."
+
+msgid "Section"
+msgstr "Section"
+
+msgid "Category"
+msgstr "Catégorie"
+
+msgid "Translation"
+msgstr "Traduction"
+
+msgid "Notes"
+msgstr "Notes"
+
+msgid "Source"
+msgstr "Source"
+
+msgid "{shown} line(s) shown out of {total}"
+msgstr "{shown} ligne(s) affichée(s) sur {total}"
+
+msgid "Add the new lines only"
+msgstr "Ajouter seulement les nouvelles lignes"
+
+msgid "{new} line(s) added, {updated} updated (Ctrl+Z to cancel)."
+msgstr "{new} ligne(s) ajoutée(s), {updated} mise(s) à jour (Ctrl+Z pour annuler)."
+
+msgid "{count} line(s) to translate will be added in the language '{language}'. Continue?"
+msgstr "{count} ligne(s) à traduire vont être ajoutées dans la langue « {language} ». Continuer ?"
+
+msgid "{count} line(s) exported to {name}."
+msgstr "{count} ligne(s) exportée(s) dans {name}."
+
+msgid "{new} new line(s), {updated} existing line(s) with another translation, {same} line(s) already identical."
+msgstr "{new} nouvelle(s) ligne(s), {updated} ligne(s) existante(s) avec une autre traduction, {same} ligne(s) déjà identique(s)."
+
+msgid "Reading .xls files needs the package xlrd: pip install xlrd"
+msgstr "La lecture des fichiers .xls demande le module xlrd : pip install xlrd"
+
+msgid "The file could not be read:"
+msgstr "Le fichier n'a pas pu être lu :"
+
+msgid "The file could not be written:"
+msgstr "Le fichier n'a pas pu être écrit :"
+
+msgid "Line {row}: the language must be a two-letter code such as en or de ('{value}')."
+msgstr "Ligne {row} : la langue doit être un code de deux lettres, comme en ou de (« {value} »)."
+
+msgid "Mount boxes offered by Stamp Album. Sizes in millimetres; the name and the designation follow the size unless you type other ones."
+msgstr "Pochettes proposées par Stamp Album. Tailles en millimètres ; le nom et la désignation suivent la taille, sauf si vous en saisissez d'autres."
+
+msgid "Id"
+msgstr "Id"
+
+msgid "Designation"
+msgstr "Désignation"
+
+msgid "These names are used by several boxes: {names}. Save anyway?"
+msgstr "Ces noms sont utilisés par plusieurs pochettes : {names}. Enregistrer quand même ?"
+
+msgid "Line {row}: the sizes must be whole numbers greater than 0."
+msgstr "Ligne {row} : les tailles doivent être des nombres entiers supérieurs à 0."
+
+msgid "&Delete Selected Rows"
+msgstr "&Supprimer les lignes sélectionnées"
+
+msgid "Delete the {count} selected line(s)?"
+msgstr "Supprimer la ou les {count} ligne(s) sélectionnée(s) ?"
+
+msgid "Duplicate"
+msgstr "Doublon"
+
+msgid "This line already exists:"
+msgstr "Cette ligne existe déjà :"
+
+msgid "Line {row}: {column} is required."
+msgstr "Ligne {row} : {column} est obligatoire."
+
+msgid "Line {row}: {column} has more than {size} characters."
+msgstr "Ligne {row} : {column} dépasse {size} caractères."
+
+msgid "Line {row}: {column} must be a whole number ('{value}')."
+msgstr "Ligne {row} : {column} doit être un nombre entier (« {value} »)."
+
+msgid "Lines {first} and {row} are the same: {line}"
+msgstr "Les lignes {first} et {row} sont identiques : {line}"
+
+msgid "Stamps"
+msgstr "Timbres"
+
+msgid "Mount Boxes"
+msgstr "Pochettes"
+
+msgid "The table glossary of the master database has the first layout (column english). It must be converted: the column english becomes translation, with the language 'en'. A copy of the database is made first. Convert it now?"
+msgstr "La table glossary de la base master a la première structure (colonne english). Elle doit être convertie : la colonne english devient translation, avec la langue « en ». Une copie de la base est faite avant. La convertir maintenant ?"
+
+msgid "The master database has no glossary yet: it is created at the first save. Use Import... to load the Excel glossary."
+msgstr "La base master n'a pas encore de glossaire : il sera créé au premier enregistrement. Utilisez Importer... pour charger le glossaire Excel."
+
+msgid "The glossary is not available until the table is converted."
+msgstr "Le glossaire n'est pas disponible tant que la table n'est pas convertie."
+
+msgid "Glossary converted. Copy of the previous version: {name}"
+msgstr "Glossaire converti. Copie de la version précédente : {name}"
+
+msgid "The tab {name} has unsaved changes. Do you want to save them now?"
+msgstr "L'onglet {name} a des modifications non enregistrées. Voulez-vous les enregistrer maintenant ?"
+
+msgid "The table could not be converted:"
+msgstr "La table n'a pas pu être convertie :"
+
+msgid "Translate the Current Database"
+msgstr "Traduire la base courante"
+
+msgid "Translation by DeepL..."
+msgstr "Traduction par DeepL..."
+
+msgid "Database:"
+msgstr "Base :"
+
+msgid "Language of the database:"
+msgstr "Langue de la base :"
+
+msgid "Translate into:"
+msgstr "Traduire en :"
+
+msgid "Database created:"
+msgstr "Base créée :"
+
+msgid "Key of your DeepL API account (Free keys end with :fx)"
+msgstr "Clé de votre compte DeepL API (les clés Free se terminent par :fx)"
+
+msgid "Check the Quota"
+msgstr "Vérifier le quota"
+
+msgid "DeepL key:"
+msgstr "Clé DeepL :"
+
+msgid "Remember the key on this computer"
+msgstr "Mémoriser la clé sur cet ordinateur"
+
+msgid "Translate"
+msgstr "Traduire"
+
+msgid "The database has unsaved changes: they must be saved before the translation. Save them now?"
+msgstr "La base a des modifications non enregistrées : elles doivent être enregistrées avant la traduction. Les enregistrer maintenant ?"
+
+msgid "The glossary is not available: everything will be translated by DeepL and nothing will be added to the glossary. Continue?"
+msgstr "Le glossaire n'est pas disponible : tout sera traduit par DeepL et rien ne sera ajouté au glossaire. Continuer ?"
+
+msgid "Translation DeepL"
+msgstr "Traduction DeepL"
+
+msgid "The database '{name}' was created ({count} record(s))."
+msgstr "La base « {name} » a été créée ({count} fiche(s))."
+
+msgid "Save the glossary now?"
+msgstr "Enregistrer le glossaire maintenant ?"
+
+msgid "Type the DeepL key first."
+msgstr "Saisissez d'abord la clé DeepL."
+
+msgid "DeepL quota: {left} character(s) left out of {limit} this month; this translation needs about {needed}."
+msgstr "Quota DeepL : il reste {left} caractère(s) sur {limit} ce mois-ci ; cette traduction en demande environ {needed}."
+
+msgid "The quota is not enough."
+msgstr "Le quota ne suffit pas."
+
+msgid "A DeepL key is needed to translate the texts that the glossary does not hold."
+msgstr "Une clé DeepL est nécessaire pour traduire les textes absents du glossaire."
+
+msgid "Nothing was written."
+msgstr "Rien n'a été écrit."
+
+msgid "Open the database '{name}' now?"
+msgstr "Ouvrir la base « {name} » maintenant ?"
+
+msgid "{count} record(s); {texts} different text(s) to translate by DeepL (about {chars} characters)."
+msgstr "{count} fiche(s) ; {texts} texte(s) différent(s) à traduire par DeepL (environ {chars} caractères)."
+
+msgid "The translation by DeepL failed:"
+msgstr "La traduction par DeepL a échoué :"
+
+msgid "The database '{name}' already exists. Replace it?"
+msgstr "La base « {name} » existe déjà. La remplacer ?"
+
+msgid "The translated database could not be created:"
+msgstr "La base traduite n'a pas pu être créée :"
+
+msgid "{texts} text(s) translated by DeepL."
+msgstr "{texts} texte(s) traduit(s) par DeepL."
+
+msgid "Added to the glossary, to be checked (source DeepL): {countries} country(ies), {types} type(s), {colours} colour word(s)."
+msgstr "Ajoutés au glossaire, à vérifier (source DeepL) : {countries} pays, {types} type(s), {colours} mot(s) de couleur."
+
+msgid "Glossary: {hits} country, type or series value(s) found; colours translated with the glossary."
+msgstr "Glossaire : {hits} valeur(s) de pays, de type ou de série trouvée(s) ; couleurs traduites avec le glossaire."
+
+msgid "New terms added to the glossary (to be checked): {countries} country(ies), {types} type(s), {colours} colour word(s)."
+msgstr "Nouveaux termes ajoutés au glossaire (à vérifier) : {countries} pays, {types} type(s), {colours} mot(s) de couleur."
+
+msgid "The glossary is in French: it is not used for a database in another language. Everything is translated by DeepL."
+msgstr "Le glossaire est en français : il n'est pas utilisé pour une base dans une autre langue. Tout est traduit par DeepL."
+
+msgid "Translated values refused by the database:"
+msgstr "Valeurs traduites refusées par la base :"
+
+msgid "DeepL did not answer."
+msgstr "DeepL n'a pas répondu."
+
+msgid "The DeepL key is refused (wrong key, or a Free key used with the Pro service)."
+msgstr "La clé DeepL est refusée (clé erronée, ou clé Free utilisée avec le service Pro)."
+
+msgid "The DeepL character quota is used up for this month."
+msgstr "Le quota de caractères DeepL est épuisé pour ce mois-ci."
+
+msgid "The request sent to DeepL is too large."
+msgstr "La demande envoyée à DeepL est trop volumineuse."
+
+msgid "DeepL is receiving too many requests: try again in a few minutes."
+msgstr "DeepL reçoit trop de demandes : réessayez dans quelques minutes."
+
+msgid "DeepL returned an unexpected number of translations."
+msgstr "DeepL a renvoyé un nombre inattendu de traductions."
+
+msgid "The DeepL service could not be reached:"
+msgstr "Le service DeepL n'a pas pu être joint :"
+
+msgid "DeepL answered with the error {status}."
+msgstr "DeepL a répondu par l'erreur {status}."
+
+msgid "Translate the Current Database..."
+msgstr "Traduire la base courante..."
+
+msgid "not set"
+msgstr "non renseignée"
+
+msgid "Synchronise a Translation"
+msgstr "Synchroniser une traduction"
+
+msgid "Synchronise"
+msgstr "Synchroniser"
+
+msgid "The database has unsaved changes: they must be saved before the synchronisation. Save them now?"
+msgstr "La base a des modifications non enregistrées : elles doivent être enregistrées avant la synchronisation. Les enregistrer maintenant ?"
+
+msgid "Translation to synchronise:"
+msgstr "Traduction à synchroniser :"
+
+msgid "This translated database has no memory of the original texts yet (translated before this version): its translations are considered up to date, and the memory is created now."
+msgstr "Cette base traduite n'a pas encore de mémoire des textes d'origine (elle a été traduite avant cette version) : ses traductions sont considérées comme à jour, et la mémoire est créée maintenant."
+
+msgid "{new} new record(s) to translate and add."
+msgstr "{new} nouvelle(s) fiche(s) à traduire et à ajouter."
+
+msgid "{records} record(s) whose French text changed: {fields} value(s) to translate again."
+msgstr "{records} fiche(s) dont le texte français a changé : {fields} valeur(s) à retraduire."
+
+msgid "{records} record(s) with other changes (number, year, sizes, sequence...): copied."
+msgstr "{records} fiche(s) avec d'autres changements (numéro, année, tailles, séquence...) : recopiés."
+
+msgid "{texts} text(s) to translate by DeepL (about {chars} characters)."
+msgstr "{texts} texte(s) à traduire par DeepL (environ {chars} caractères)."
+
+msgid "Original: {origin}   ->   Translation: {target}"
+msgstr "Originale : {origin}   ->   Traduction : {target}"
+
+msgid "The database could not be opened:"
+msgstr "La base n'a pas pu être ouverte :"
+
+msgid "The translation '{target}' is up to date."
+msgstr "La traduction « {target} » est à jour."
+
+msgid "The translation '{target}' is synchronised."
+msgstr "La traduction « {target} » est synchronisée."
+
+msgid "{count} term(s) added to the glossary, to be checked (source DeepL)."
+msgstr "{count} terme(s) ajouté(s) au glossaire, à vérifier (source DeepL)."
+
+msgid "No translated database of '{name}' was found (a translation is named '{name}_en', '{name}_de'...)."
+msgstr "Aucune base traduite de « {name} » n'a été trouvée (une traduction s'appelle « {name}_en », « {name}_de »...)."
+
+msgid "{count} record(s) exist only in the translated database: they are kept."
+msgstr "{count} fiche(s) n'existe(nt) que dans la base traduite : elles sont conservées."
+
+msgid "The synchronisation failed; nothing was written:"
+msgstr "La synchronisation a échoué ; rien n'a été écrit :"
+
+msgid "Catalogue:"
+msgstr "Catalogue :"
+
+msgid "Apply the Changes"
+msgstr "Appliquer les modifications"
+
+msgid "The changes are written with File > Save, like the stamps (Ctrl+Z cancels them)."
+msgstr "Les modifications sont écrites par Fichier > Enregistrer, comme les timbres (Ctrl+Z les annule)."
+
+msgid "Translations"
+msgstr "Traductions"
+
+msgid "Synchronise a Translation..."
+msgstr "Synchroniser une traduction..."
+
+msgid "Database information changed (File > Save writes it)."
+msgstr "Informations de la base modifiées (Fichier > Enregistrer les écrit)."
+
+msgid "This database has no translation yet."
+msgstr "Cette base n'a pas encore de traduction."
+
+msgid "No change to apply."
+msgstr "Aucune modification à appliquer."
+
+msgid "Translated databases: {names}."
+msgstr "Bases traduites : {names}."
+
+msgid "Translated from '{origin}' ({source} -> {target}). Last synchronisation: {date}."
+msgstr "Traduite de « {origin} » ({source} -> {target}). Dernière synchronisation : {date}."
+
+msgid "Translation of '{origin}' (made before the synchronisation was available)."
+msgstr "Traduction de « {origin} » (faite avant que la synchronisation existe)."
+
+msgid "Synchronise it: only the new records and the texts changed in the original are translated, your corrections are kept. Replace it: everything is translated again."
+msgstr "Synchroniser : seules les nouvelles fiches et les textes modifiés dans l'originale sont traduits, vos corrections sont conservées. Remplacer : tout est retraduit."
+
+msgid "Replace"
+msgstr "Remplacer"
+
+msgid "The database '{name}' already exists."
+msgstr "La base « {name} » existe déjà."
+
+msgid "(already exists: it can be synchronised)"
+msgstr "(existe déjà : elle peut être synchronisée)"
+
+msgid "The database has unsaved changes: they must be saved first. Save them now?"
+msgstr "La base a des modifications non enregistrées : elles doivent d'abord être enregistrées. Les enregistrer maintenant ?"
+
+msgid "Copying..."
+msgstr "Copie en cours..."
+
+msgid "Some keys are used by several records: the table of the stamps is copied again whole."
+msgstr "Certaines clés sont utilisées par plusieurs fiches : la table des timbres est recopiée entièrement."
+
+msgid "Convert to SQLite / Synchronise..."
+msgstr "Convertir en SQLite / synchroniser..."
+
+msgid "Convert to Access / Synchronise..."
+msgstr "Convertir en Access / synchroniser..."
+
+msgid "The database '{name}' was created in the {format} format. Switch to the {format} mode now?"
+msgstr "La base « {name} » a été créée au format {format}. Passer en mode {format} maintenant ?"
+
+msgid "The {format} version of '{name}' already exists. Synchronise it with the open database?"
+msgstr "La version {format} de « {name} » existe déjà. La synchroniser avec la base ouverte ?"
+
+msgid "{count} new record(s) to add."
+msgstr "{count} nouvelle(s) fiche(s) à ajouter."
+
+msgid "{count} record(s) to update."
+msgstr "{count} fiche(s) à mettre à jour."
+
+msgid "Convert the database '{name}' to the {format} format? The file {file} is created in the Databases folder; the current database is not changed."
+msgstr "Convertir la base « {name} » au format {format} ? Le fichier {file} est créé dans le dossier Databases ; la base actuelle n'est pas modifiée."
+
+msgid "The operation failed; nothing was written:"
+msgstr "L'opération a échoué ; rien n'a été écrit :"
+
+msgid "Tables to create: {names}."
+msgstr "Tables à créer : {names}."
+
+msgid "Copied again whole: {names}."
+msgstr "Recopiées entièrement : {names}."
+
+msgid "Also delete the {count} record(s) missing from the open database"
+msgstr "Supprimer aussi la ou les {count} fiche(s) absente(s) de la base ouverte"
+
+msgid "The {format} version of '{name}' is already identical."
+msgstr "La version {format} de « {name} » est déjà identique."
+
+msgid "The {format} version of '{name}' is synchronised: {new} record(s) added, {changed} updated."
+msgstr "La version {format} de « {name} » est synchronisée : {new} fiche(s) ajoutée(s), {changed} mise(s) à jour."

@@ -345,7 +345,7 @@ msgid "User manual file not found."
 msgstr ""
 
 
-msgid "Sub NÂ°"
+msgid "Sub N°"
 msgstr ""
 
 msgid "The Access database has no Stamp_List table."
@@ -397,4 +397,526 @@ msgid "Nothing was written. Correct these values and try again:"
 msgstr ""
 
 msgid "&Delete Selected Records"
+msgstr ""
+
+msgid "Database Error"
+msgstr ""
+
+msgid "The database '{name}' could not be opened:"
+msgstr ""
+
+msgid "Copy of the previous version: {name}"
+msgstr ""
+
+msgid "Backup"
+msgstr ""
+
+msgid "The backup copy of the database could not be made:"
+msgstr ""
+
+msgid "Save the changes anyway?"
+msgstr ""
+
+msgid "Save Error"
+msgstr ""
+
+msgid "The changes could not be saved:"
+msgstr ""
+
+msgid "They are still pending: close the other programs using this database, then save again."
+msgstr ""
+
+msgid "Missing Dependency"
+msgstr ""
+
+msgid "The translation tool needs a package that is not installed: {name}"
+msgstr ""
+
+msgid "Install it using: <code>pip install pandas deep-translator</code>"
+msgstr ""
+
+msgid "Recalculate All Sequences..."
+msgstr ""
+
+msgid "Recalculate All Sequences"
+msgstr ""
+
+msgid "All the sequences already match the catalogue numbers."
+msgstr ""
+
+msgid "{count} record(s) will get the sequence computed from their number (as the Access function GenerateSequence). Continue?"
+msgstr ""
+
+msgid "Ctrl+Z cancels it; nothing is written before you save."
+msgstr ""
+
+msgid "{count} sequence(s) recalculated (Ctrl+Z to cancel)."
+msgstr ""
+
+msgid "Nothing pasted: every row is already in the catalogue."
+msgstr ""
+
+msgid "Row {row}: N° {nbr} ({type})"
+msgstr ""
+
+msgid "... and {count} other row(s)."
+msgstr ""
+
+msgid "{count} pasted row(s) have the same number, type and sub-number as a record already in the catalogue:"
+msgstr ""
+
+msgid "Add them anyway"
+msgstr ""
+
+msgid "Skip these rows"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Row {row} (N° {nbr}), column {column}: '{value}' ({reason})"
+msgstr ""
+
+msgid "N° {nbr}, column {column}: '{value}' ({reason})"
+msgstr ""
+
+msgid "These records cannot get the computed sequence and are left unchanged:"
+msgstr ""
+
+msgid "Recalculate the {count} other record(s)?"
+msgstr ""
+
+msgid "Section:"
+msgstr ""
+
+msgid "Category:"
+msgstr ""
+
+msgid "Search:"
+msgstr ""
+
+msgid "French term or translation"
+msgstr ""
+
+msgid "Only the terms without translation"
+msgstr ""
+
+msgid "Prepare a Language..."
+msgstr ""
+
+msgid "Adds, for every French term, a line to translate in the chosen language."
+msgstr ""
+
+msgid "Import..."
+msgstr ""
+
+msgid "Export..."
+msgstr ""
+
+msgid "Row *: type a value or paste rows copied in Excel or Access (Ctrl+V) to add lines."
+msgstr ""
+
+msgid "Import a Glossary"
+msgstr ""
+
+msgid "Excel or CSV files (*.xlsx *.xls *.csv)"
+msgstr ""
+
+msgid "Export the Glossary"
+msgstr ""
+
+msgid "Excel files (*.xlsx);;CSV files (*.csv)"
+msgstr ""
+
+msgid "Glossary"
+msgstr ""
+
+msgid "Nothing new: every line is already in the glossary."
+msgstr ""
+
+msgid "Add and update"
+msgstr ""
+
+msgid "Every French term already has a line in this language."
+msgstr ""
+
+msgid "No glossary line found. The file needs at least the columns Section (or one sheet per section), Français and Traduction + Langue (or English)."
+msgstr ""
+
+msgid "Section"
+msgstr ""
+
+msgid "Category"
+msgstr ""
+
+msgid "Translation"
+msgstr ""
+
+msgid "Notes"
+msgstr ""
+
+msgid "Source"
+msgstr ""
+
+msgid "{shown} line(s) shown out of {total}"
+msgstr ""
+
+msgid "Add the new lines only"
+msgstr ""
+
+msgid "{new} line(s) added, {updated} updated (Ctrl+Z to cancel)."
+msgstr ""
+
+msgid "{count} line(s) to translate will be added in the language '{language}'. Continue?"
+msgstr ""
+
+msgid "{count} line(s) exported to {name}."
+msgstr ""
+
+msgid "{new} new line(s), {updated} existing line(s) with another translation, {same} line(s) already identical."
+msgstr ""
+
+msgid "Reading .xls files needs the package xlrd: pip install xlrd"
+msgstr ""
+
+msgid "The file could not be read:"
+msgstr ""
+
+msgid "The file could not be written:"
+msgstr ""
+
+msgid "Line {row}: the language must be a two-letter code such as en or de ('{value}')."
+msgstr ""
+
+msgid "Mount boxes offered by Stamp Album. Sizes in millimetres; the name and the designation follow the size unless you type other ones."
+msgstr ""
+
+msgid "Id"
+msgstr ""
+
+msgid "Designation"
+msgstr ""
+
+msgid "These names are used by several boxes: {names}. Save anyway?"
+msgstr ""
+
+msgid "Line {row}: the sizes must be whole numbers greater than 0."
+msgstr ""
+
+msgid "&Delete Selected Rows"
+msgstr ""
+
+msgid "Delete the {count} selected line(s)?"
+msgstr ""
+
+msgid "Duplicate"
+msgstr ""
+
+msgid "This line already exists:"
+msgstr ""
+
+msgid "Line {row}: {column} is required."
+msgstr ""
+
+msgid "Line {row}: {column} has more than {size} characters."
+msgstr ""
+
+msgid "Line {row}: {column} must be a whole number ('{value}')."
+msgstr ""
+
+msgid "Lines {first} and {row} are the same: {line}"
+msgstr ""
+
+msgid "Stamps"
+msgstr ""
+
+msgid "Mount Boxes"
+msgstr ""
+
+msgid "The table glossary of the master database has the first layout (column english). It must be converted: the column english becomes translation, with the language 'en'. A copy of the database is made first. Convert it now?"
+msgstr ""
+
+msgid "The master database has no glossary yet: it is created at the first save. Use Import... to load the Excel glossary."
+msgstr ""
+
+msgid "The glossary is not available until the table is converted."
+msgstr ""
+
+msgid "Glossary converted. Copy of the previous version: {name}"
+msgstr ""
+
+msgid "The tab {name} has unsaved changes. Do you want to save them now?"
+msgstr ""
+
+msgid "The table could not be converted:"
+msgstr ""
+
+msgid "Translate the Current Database"
+msgstr ""
+
+msgid "Translation by DeepL..."
+msgstr ""
+
+msgid "Database:"
+msgstr ""
+
+msgid "Language of the database:"
+msgstr ""
+
+msgid "Translate into:"
+msgstr ""
+
+msgid "Database created:"
+msgstr ""
+
+msgid "Key of your DeepL API account (Free keys end with :fx)"
+msgstr ""
+
+msgid "Check the Quota"
+msgstr ""
+
+msgid "DeepL key:"
+msgstr ""
+
+msgid "Remember the key on this computer"
+msgstr ""
+
+msgid "Translate"
+msgstr ""
+
+msgid "The database has unsaved changes: they must be saved before the translation. Save them now?"
+msgstr ""
+
+msgid "The glossary is not available: everything will be translated by DeepL and nothing will be added to the glossary. Continue?"
+msgstr ""
+
+msgid "Translation DeepL"
+msgstr ""
+
+msgid "The database '{name}' was created ({count} record(s))."
+msgstr ""
+
+msgid "Save the glossary now?"
+msgstr ""
+
+msgid "Type the DeepL key first."
+msgstr ""
+
+msgid "DeepL quota: {left} character(s) left out of {limit} this month; this translation needs about {needed}."
+msgstr ""
+
+msgid "The quota is not enough."
+msgstr ""
+
+msgid "A DeepL key is needed to translate the texts that the glossary does not hold."
+msgstr ""
+
+msgid "Nothing was written."
+msgstr ""
+
+msgid "Open the database '{name}' now?"
+msgstr ""
+
+msgid "{count} record(s); {texts} different text(s) to translate by DeepL (about {chars} characters)."
+msgstr ""
+
+msgid "The translation by DeepL failed:"
+msgstr ""
+
+msgid "The database '{name}' already exists. Replace it?"
+msgstr ""
+
+msgid "The translated database could not be created:"
+msgstr ""
+
+msgid "{texts} text(s) translated by DeepL."
+msgstr ""
+
+msgid "Added to the glossary, to be checked (source DeepL): {countries} country(ies), {types} type(s), {colours} colour word(s)."
+msgstr ""
+
+msgid "Glossary: {hits} country, type or series value(s) found; colours translated with the glossary."
+msgstr ""
+
+msgid "New terms added to the glossary (to be checked): {countries} country(ies), {types} type(s), {colours} colour word(s)."
+msgstr ""
+
+msgid "The glossary is in French: it is not used for a database in another language. Everything is translated by DeepL."
+msgstr ""
+
+msgid "Translated values refused by the database:"
+msgstr ""
+
+msgid "DeepL did not answer."
+msgstr ""
+
+msgid "The DeepL key is refused (wrong key, or a Free key used with the Pro service)."
+msgstr ""
+
+msgid "The DeepL character quota is used up for this month."
+msgstr ""
+
+msgid "The request sent to DeepL is too large."
+msgstr ""
+
+msgid "DeepL is receiving too many requests: try again in a few minutes."
+msgstr ""
+
+msgid "DeepL returned an unexpected number of translations."
+msgstr ""
+
+msgid "The DeepL service could not be reached:"
+msgstr ""
+
+msgid "DeepL answered with the error {status}."
+msgstr ""
+
+msgid "Translate the Current Database..."
+msgstr ""
+
+msgid "not set"
+msgstr ""
+
+msgid "Synchronise a Translation"
+msgstr ""
+
+msgid "Synchronise"
+msgstr ""
+
+msgid "The database has unsaved changes: they must be saved before the synchronisation. Save them now?"
+msgstr ""
+
+msgid "Translation to synchronise:"
+msgstr ""
+
+msgid "This translated database has no memory of the original texts yet (translated before this version): its translations are considered up to date, and the memory is created now."
+msgstr ""
+
+msgid "{new} new record(s) to translate and add."
+msgstr ""
+
+msgid "{records} record(s) whose French text changed: {fields} value(s) to translate again."
+msgstr ""
+
+msgid "{records} record(s) with other changes (number, year, sizes, sequence...): copied."
+msgstr ""
+
+msgid "{texts} text(s) to translate by DeepL (about {chars} characters)."
+msgstr ""
+
+msgid "Original: {origin}   ->   Translation: {target}"
+msgstr ""
+
+msgid "The database could not be opened:"
+msgstr ""
+
+msgid "The translation '{target}' is up to date."
+msgstr ""
+
+msgid "The translation '{target}' is synchronised."
+msgstr ""
+
+msgid "{count} term(s) added to the glossary, to be checked (source DeepL)."
+msgstr ""
+
+msgid "No translated database of '{name}' was found (a translation is named '{name}_en', '{name}_de'...)."
+msgstr ""
+
+msgid "{count} record(s) exist only in the translated database: they are kept."
+msgstr ""
+
+msgid "The synchronisation failed; nothing was written:"
+msgstr ""
+
+msgid "Catalogue:"
+msgstr ""
+
+msgid "Apply the Changes"
+msgstr ""
+
+msgid "The changes are written with File > Save, like the stamps (Ctrl+Z cancels them)."
+msgstr ""
+
+msgid "Translations"
+msgstr ""
+
+msgid "Synchronise a Translation..."
+msgstr ""
+
+msgid "Database information changed (File > Save writes it)."
+msgstr ""
+
+msgid "This database has no translation yet."
+msgstr ""
+
+msgid "No change to apply."
+msgstr ""
+
+msgid "Translated databases: {names}."
+msgstr ""
+
+msgid "Translated from '{origin}' ({source} -> {target}). Last synchronisation: {date}."
+msgstr ""
+
+msgid "Translation of '{origin}' (made before the synchronisation was available)."
+msgstr ""
+
+msgid "Synchronise it: only the new records and the texts changed in the original are translated, your corrections are kept. Replace it: everything is translated again."
+msgstr ""
+
+msgid "Replace"
+msgstr ""
+
+msgid "The database '{name}' already exists."
+msgstr ""
+
+msgid "(already exists: it can be synchronised)"
+msgstr ""
+
+msgid "The database has unsaved changes: they must be saved first. Save them now?"
+msgstr ""
+
+msgid "Copying..."
+msgstr ""
+
+msgid "Some keys are used by several records: the table of the stamps is copied again whole."
+msgstr ""
+
+msgid "Convert to SQLite / Synchronise..."
+msgstr ""
+
+msgid "Convert to Access / Synchronise..."
+msgstr ""
+
+msgid "The database '{name}' was created in the {format} format. Switch to the {format} mode now?"
+msgstr ""
+
+msgid "The {format} version of '{name}' already exists. Synchronise it with the open database?"
+msgstr ""
+
+msgid "{count} new record(s) to add."
+msgstr ""
+
+msgid "{count} record(s) to update."
+msgstr ""
+
+msgid "Convert the database '{name}' to the {format} format? The file {file} is created in the Databases folder; the current database is not changed."
+msgstr ""
+
+msgid "The operation failed; nothing was written:"
+msgstr ""
+
+msgid "Tables to create: {names}."
+msgstr ""
+
+msgid "Copied again whole: {names}."
+msgstr ""
+
+msgid "Also delete the {count} record(s) missing from the open database"
+msgstr ""
+
+msgid "The {format} version of '{name}' is already identical."
+msgstr ""
+
+msgid "The {format} version of '{name}' is synchronised: {new} record(s) added, {changed} updated."
 msgstr ""

@@ -167,3 +167,110 @@ msgstr ""
 msgid "Success"
 msgstr ""
 
+
+msgid "&Edit"
+msgstr ""
+
+msgid "Edit"
+msgstr ""
+
+msgid "Are you sure you want to delete the collection \"{name}\" ({country}) and all its tracked stamps?"
+msgstr ""
+
+msgid "Catalogue: {name}"
+msgstr ""
+
+msgid "Change the name of the current collection"
+msgstr ""
+
+msgid "Currency:"
+msgstr ""
+
+msgid "Description 1"
+msgstr ""
+
+msgid "Mark as {status}"
+msgstr ""
+
+msgid "Mark the Selection as"
+msgstr ""
+
+msgid "New name of the collection:"
+msgstr ""
+
+msgid "N° or text of the descriptions..."
+msgstr ""
+
+msgid "Redo"
+msgstr ""
+
+msgid "Redo the change undone"
+msgstr ""
+
+msgid "Rename the Collection"
+msgstr ""
+
+msgid "Rename the Collection..."
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Save to the {count} Selected Stamps"
+msgstr ""
+
+msgid "Search:"
+msgstr ""
+
+msgid "Select All"
+msgstr ""
+
+msgid "Select every stamp of the table"
+msgstr ""
+
+msgid "Sub-N°"
+msgstr ""
+
+msgid "Sub-N°:"
+msgstr ""
+
+msgid "Description:"
+msgstr ""
+
+msgid ""
+"The changes made to {what} have not been saved to the collection.\n"
+"Do you want to save them?"
+msgstr ""
+
+msgid "The collection could not be saved:"
+msgstr ""
+
+msgid "Undo"
+msgstr ""
+
+msgid "Undo the last change of the collection"
+msgstr ""
+
+msgid "Unsaved Changes"
+msgstr ""
+
+msgid "stamp {nbr}"
+msgstr ""
+
+msgid "translation of {origin}"
+msgstr ""
+
+msgid "{action} (stamp {nbr})"
+msgstr ""
+
+msgid "{action} ({count} stamps)"
+msgstr ""
+
+msgid "{count} selected stamps"
+msgstr ""
+
+msgid "{count} stamp(s), {owned} owned"
+msgstr ""
+
+msgid "{count} stamps selected: the status and the condition are saved for each of them (quantity, price and notes are kept)."
+msgstr ""
