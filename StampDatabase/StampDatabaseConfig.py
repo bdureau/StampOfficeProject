@@ -114,7 +114,9 @@ class ConfigDialog(QDialog):
 
         self.combo_db_type = QComboBox()
         self.combo_db_type.addItem("SQLite", "sqlite")
-        self.combo_db_type.addItem("Microsoft Access", "access")
+        if ConfigFile.access_supported():   # Windows only; SQLite alone on macOS / Linux
+            self.combo_db_type.addItem("Microsoft Access", "access")
+        self.combo_db_type.setEnabled(self.combo_db_type.count() > 1)
 
         idx_db = self.combo_db_type.findData(self.config_manager.db_type)
         if idx_db != -1:

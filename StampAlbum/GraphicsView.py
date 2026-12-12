@@ -103,41 +103,6 @@ class GraphicsView(QtWidgets.QGraphicsView):
         if handler is not None:
             handler()
 
-    def mouseDoubleClickEvent_old(self, event: QtGui.QMouseEvent):
-        """Intercept double clicks at the viewport level before Qt unselects text items."""
-        scene_pos = self.mapToScene(event.pos())
-
-        # Retrieve ALL items under cursor to avoid inadvertently grabbing the border
-        items_under_cursor = self.scene().items(scene_pos)
-
-        target_item = None
-        for item in items_under_cursor:
-            # Ignore page borders and background when searching for a clickable item
-            top_item = item
-            while top_item.parentItem() is not None:
-                top_item = top_item.parentItem()
-
-            data_type = str(top_item.data(0)) if top_item.data(0) is not None else ""
-            if data_type != "borderGroup":
-                target_item = top_item
-                break  # Found a priority element (text, stamp, image...)
-
-        # If no priority item is found, take the first one if available
-        if not target_item and items_under_cursor:
-            target_item = items_under_cursor[0]
-            while target_item.parentItem() is not None:
-                target_item = target_item.parentItem()
-
-        if target_item:
-            data_type = str(target_item.data(0)) if target_item.data(0) is not None else ""
-            if data_type != "borderGroup":
-                if hasattr(self.scene(), "editObject"):
-                    self.scene().editObject(target_item)
-                    event.accept()
-                    return
-
-        super().mouseDoubleClickEvent(event)
-
     def mouseDoubleClickEvent(self, event: QtGui.QMouseEvent):
         """Intercept double clicks at the viewport level before Qt unselects text items."""
         scene_pos = self.mapToScene(event.pos())

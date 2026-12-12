@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
 )
 # Translation function of the current language (follows a change of language)
 from SCAppLanguage import _
+from StampOfficeCommon import ConfigFile
 
 
 class ConfigurationDialog(QDialog):
@@ -39,7 +40,9 @@ class ConfigurationDialog(QDialog):
 
         self.combo_db = QComboBox()
         self.combo_db.addItem("SQLite", "sqlite")
-        self.combo_db.addItem("Microsoft Access", "access")
+        if ConfigFile.access_supported():   # Windows only; SQLite alone on macOS / Linux
+            self.combo_db.addItem("Microsoft Access", "access")
+        self.combo_db.setEnabled(self.combo_db.count() > 1)
         idx_db = self.combo_db.findData(str(current_db_type).lower())
         if idx_db != -1:
             self.combo_db.setCurrentIndex(idx_db)

@@ -490,7 +490,14 @@ class Page(QGraphicsScene):
             # Full-resolution pixmap (not the 200px thumbnail displayed in dialog)
             stampObj['pixmapItem_image'] = dlg.getPixmap()
 
-            stamp.updateStamp(stampItem, stampObj, self)
+            if dlg.convertRequested:
+                # "Convert to rich text stamp": same texts, size, picture and place
+                stamp.convertToRichText(
+                    stampItem, self,
+                    stampObj['stampNbr_text'], stampObj['stampValue_text'], stampObj['stampDesc_text'],
+                    width, height, stampObj['pixmapItem_image'])
+            else:
+                stamp.updateStamp(stampItem, stampObj, self)
 
     def printPagePDF(self, fileName2):
         """Export current page as a PDF file."""
@@ -804,25 +811,6 @@ class Page(QGraphicsScene):
             # Offset needed to align the item center with the target horizontal center
             dx = center_x - (rect.left() + rect.width() / 2.0)
             it.setPos(it.x() + dx, it.y())
-    @undoable_move("Center Horizontally")
-    def centerHorizontally_old(self):
-        if self.countSelectedItems() > 0:
-            for it in self.items():
-                if it.isSelected() and it.parentItem() is None:
-                    centerPage = self.sceneRect().width() / 2
-                    if it.type().real == 8:
-                        centerItem = it.boundingRect().width() / 2
-                        it.setPos((centerPage - centerItem), it.y())
-                    elif it.type().real == 10 and it.data(0) == "stampGroup":
-                        stampItems = it.childItems()
-                        for stampItem in stampItems:
-                            if stampItem.type().real == 3:
-                                if stampItem.x() < 0:
-                                    centerItem = (it.boundingRect().width() / 2) + stampItem.x()
-                                    it.setPos((centerPage - centerItem), it.y())
-                                else:
-                                    centerItem = it.boundingRect().width() / 2
-                                    it.setPos((centerPage - centerItem), it.y())
 
     @undoable_move("Center Vertically")
     def centerVertically(self):
@@ -945,135 +933,6 @@ class Page(QGraphicsScene):
             self.undoStack.push(cmd)
 
         self.mouse_press_positions.clear()
-
-    def autoArrangeStamps_old(self):
-        """Organise les timbres par ordre de numéro sans chevauchement ni dépassement de bordure."""
-        # 1. Sélectionner les timbres à organiser
-        selected_stamps = [
-            it for it in self.selectedItems()
-            if it.parentItem() is None and it.data(0) == "stampGroup"
-        ]
-        stamps = selected_stamps if len(selected_stamps) > 1 else [
-            it for it in self.items()
-            if it.parentItem() is None and it.data(0) == "stampGroup"
-        ]
-
-        if not stamps:
-            return
-
-        # Sauvegarder les positions d'origine pour la fonction "Undo" (Ctrl+Z)
-        old_positions = [it.pos() for it in stamps]
-
-        # 2. Tri intelligent par numéro de timbre (se suivant)
-        def get_stamp_number_key(stamp):
-            """Extrait le texte du numéro de timbre pour un tri naturel (ex: 1, 2, 10 au lieu de 1, 10, 2)."""
-            nbr_item = next((c for c in stamp.childItems() if c.data(0) == "stampNbr"), None)
-            text = nbr_item.toPlainText().strip() if nbr_item else ""
-
-            # Découpage du numéro pour trier correctement les chiffres et lettres (ex: "T01-12", "12a")
-            import re
-            parts = re.split(r'(\d+)', text)
-            return [int(p) if p.isdigit() else p.lower() for p in parts if p]
-
-        stamps.sort(key=get_stamp_number_key)
-
-        # 3. Déterminer la zone limite (cadre interne) de la bordure
-        border_item = next((it for it in self.items() if it.data(0) == "borderGroup"), None)
-        if border_item:
-            border_rect = border_item.sceneBoundingRect()
-            padding = 10.0  # Marge de sécurité interne
-            min_x_limit = border_rect.left() + padding
-            max_x_limit = border_rect.right() - padding
-            min_y_limit = border_rect.top() + padding
-            max_y_limit = border_rect.bottom() - padding
-        else:
-            px_w = self.sceneRect().width()
-            px_h = self.sceneRect().height()
-            min_x_limit = 50.0
-            max_x_limit = px_w - 50.0
-            min_y_limit = 100.0
-            max_y_limit = px_h - 100.0
-
-        available_w = max(100.0, max_x_limit - min_x_limit)
-
-        # 4. Paramètres d'espacement minimal
-        h_spacing = 20.0  # Marge horizontale entre deux timbres
-        v_spacing = 25.0  # Marge verticale entre deux rangées
-
-        # 5. Découpage automatique des timbres en rangées sans chevauchement horizontal
-        rows = []
-        current_row = []
-        current_row_w = 0.0
-
-        for stamp in stamps:
-            stamp_w = stamp.boundingRect().width()
-
-            # Vérifier si l'ajout du timbre dépasse la largeur maximale disponible
-            if current_row and (current_row_w + h_spacing + stamp_w > available_w):
-                rows.append(current_row)
-                current_row = [stamp]
-                current_row_w = stamp_w
-            else:
-                if current_row:
-                    current_row_w += h_spacing + stamp_w
-                else:
-                    current_row_w = stamp_w
-                current_row.append(stamp)
-
-        if current_row:
-            rows.append(current_row)
-
-        # 6. Placement et centrage des rangées dans la page
-        row_heights = [max(s.boundingRect().height() for s in row) for row in rows]
-        total_block_h = sum(row_heights) + (len(rows) - 1) * v_spacing
-
-        # Centrer verticalement le groupe complet de rangées
-        current_y = min_y_limit + max(0.0, (max_y_limit - min_y_limit - total_block_h) / 2.0)
-
-        for i, row in enumerate(rows):
-            total_stamps_w = sum(s.boundingRect().width() for s in row)
-            actual_row_w = total_stamps_w + (len(row) - 1) * h_spacing
-
-            # Centrer chaque rangée horizontalement à l'intérieur des bordures
-            current_x = min_x_limit + max(0.0, (available_w - actual_row_w) / 2.0)
-
-            # Alignement vertical sur les poches (stampBox)
-            box_offsets = []
-            for stamp in row:
-                box = next((c for c in stamp.childItems() if c.data(0) == "stampBox"), None)
-                box_offsets.append(box.y() if box else 0.0)
-
-            target_box_offset = max(box_offsets) if box_offsets else 0.0
-
-            for j, stamp in enumerate(row):
-                y_adjust = target_box_offset - box_offsets[j]
-
-                target_x = current_x - stamp.boundingRect().x()
-                target_y = current_y + y_adjust - stamp.boundingRect().y()
-
-                # Clamping / Sécurité stricte anti-débordement
-                stamp_w = stamp.boundingRect().width()
-                stamp_h = stamp.boundingRect().height()
-
-                final_x = max(min_x_limit, min(target_x, max_x_limit - stamp_w))
-                final_y = max(min_y_limit, min(target_y, max_y_limit - stamp_h))
-
-                stamp.setPos(final_x, final_y)
-                current_x += stamp_w + h_spacing
-
-            current_y += row_heights[i] + v_spacing
-
-        # 7. Enregistrer le déplacement global dans l'historique d'annulation (Undo)
-        moved_items = []
-        old_moved_positions = []
-        for it, old_pos in zip(stamps, old_positions):
-            if it.pos() != old_pos:
-                moved_items.append(it)
-                old_moved_positions.append(old_pos)
-
-        if moved_items:
-            cmd = MoveCommand(moved_items, old_moved_positions)
-            self.undoStack.push(cmd)
 
     def autoArrangeStamps(self):
         """Arrange stamps by stamp number, aligning rows relative to the stamp images."""
@@ -1229,46 +1088,6 @@ class Page(QGraphicsScene):
         guides = [it for it in self.items() if it.data(0) == "guideLine"]
         for g in guides:
             self.removeItem(g)
-
-    def replaceBorder_old(self, new_style):
-        """Remplace la bordure existante par un nouveau style, ou en crée une si elle n'existe pas."""
-        old_border = None
-
-        # Chercher la bordure actuelle sur la page
-        for item in self.items():
-            if item.data(0) == "borderGroup":
-                old_border = item
-                break
-
-        if old_border:
-            # Récupérer les dimensions et la position de l'ancienne bordure
-            w = old_border.data(1)
-            h = old_border.data(2)
-            pos = old_border.pos()
-
-            # Suppression + ajout regroupés : un seul Ctrl+Z restaure l'ancienne bordure
-            self.undoStack.beginMacro(_("Change bordure"))
-            self.undoStack.push(DeleteItemsCommand(self, [old_border]))
-            new_border = PageBorder(w, h, style=new_style)
-            new_border.setPos(pos)
-            self.addItemWithUndo(new_border, _("Change bordure"))
-            self.undoStack.endMacro()
-        else:
-            # Si aucune bordure n'était présente, on en génère une standard
-            # format de CETTE page (et non celui de la configuration)
-            w_mm, h_mm = self.page_width_mm, self.page_height_mm
-
-            if self.pageType == "portrait":
-                border_w = (w_mm - 33.0) / (25.4 / 96.0)
-                border_h = (h_mm - 25.0) / (25.4 / 96.0)
-                margin_l = 19.0 / (25.4 / 96.0)
-                self.addBorder(border_w, border_h, margin_l, 0, 0, 0, new_style)
-            else:
-                border_w = (h_mm - 25.0) / (25.4 / 96.0)
-                border_h = (w_mm - 33.0) / (25.4 / 96.0)
-                margin_l = (((h_mm / (25.4 / 96.0)) - border_w) / 2)
-                margin_t = 19.0 / (25.4 / 96.0)
-                self.addBorder(border_w, border_h, margin_l, 0, margin_t, 0, new_style)
 
     def replaceBorder(self, new_style):
         """Replace existing border with a new style, or create one if none exists."""

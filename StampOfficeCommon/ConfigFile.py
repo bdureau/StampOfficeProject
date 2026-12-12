@@ -36,6 +36,7 @@ Author: Boris du Reau
 import configparser
 import os
 import shutil
+import sys
 from pathlib import Path
 
 SECTION = "General"
@@ -44,8 +45,17 @@ SUITE_FILE = "StampOffice.cfg"
 SHARED_KEYS = ("language", "db_type")
 
 
+def access_supported() -> bool:
+    """Microsoft Access databases (.mdb / .accdb) need the Microsoft Access ODBC
+    driver, which only exists on Windows: on macOS and Linux only SQLite is offered."""
+    return sys.platform.startswith("win")
+
+
 def normalize_db_type(value) -> str:
-    """'Access', 'MS Access', 'access' -> 'access'; anything else -> 'sqlite'."""
+    """'Access', 'MS Access', 'access' -> 'access'; anything else -> 'sqlite'.
+    Always 'sqlite' on macOS / Linux (a config file copied from Windows may say Access)."""
+    if not access_supported():
+        return "sqlite"
     return "access" if "access" in str(value or "").lower() else "sqlite"
 
 

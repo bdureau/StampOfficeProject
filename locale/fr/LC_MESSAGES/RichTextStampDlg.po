@@ -75,3 +75,25 @@ msgstr "Choisir la couleur du texte"
 
 msgid "Edit Rich Text Stamp"
 msgstr "Modifier le timbre en texte enrichi"
+
+msgid "Convert to c&lassic stamp"
+msgstr "Convertir en timbre c&lassique"
+
+msgid ""
+"Replace this stamp by a classic stamp with the same texts, size and picture "
+"(text formatting is lost)"
+msgstr ""
+"Remplacer ce timbre par un timbre classique avec les mêmes textes, la même "
+"taille et la même image (la mise en forme du texte est perdue)"
+
+msgid "Convert to classic stamp"
+msgstr "Convertir en timbre classique"
+
+msgid ""
+"The texts will keep their words but lose their formatting (fonts, sizes, colours, bold, italic).\n"
+"\n"
+"Convert this stamp?"
+msgstr ""
+"Les textes seront conservés mais perdront leur mise en forme (polices, tailles, couleurs, gras, italique).\n"
+"\n"
+"Convertir ce timbre ?"

@@ -381,6 +381,13 @@ class RichTextStampDlg(QDialog):
         btn_close.clicked.connect(self.reject)
 
         bb = QDialogButtonBox(Qt.Orientation.Horizontal)
+        if self.is_edit:
+            # Convert this rich text stamp into a classic stamp
+            btn_convert = QPushButton(_("Convert to c&lassic stamp"))
+            btn_convert.setToolTip(_("Replace this stamp by a classic stamp with the same texts, "
+                                     "size and picture (text formatting is lost)"))
+            btn_convert.clicked.connect(self._on_convert_clicked)
+            bb.addButton(btn_convert, QDialogButtonBox.ButtonRole.ActionRole)
         bb.addButton(btn_action, QDialogButtonBox.ButtonRole.ActionRole)
         bb.addButton(btn_close, QDialogButtonBox.ButtonRole.ActionRole)
 
@@ -487,8 +494,8 @@ class RichTextStampDlg(QDialog):
         if file_name:
             self.set_image_from_path(file_name)
 
-    def _on_action_clicked(self):
-        """Validate inputs and create or update the RichTextStamp group."""
+    def _read_size(self):
+        """(width, height) in mm typed in the dialog, or None after a warning."""
         try:
             width_mm = float(self.eWidth.text().replace(",", "."))
             height_mm = float(self.eHeight.text().replace(",", "."))
@@ -496,7 +503,37 @@ class RichTextStampDlg(QDialog):
                 raise ValueError
         except ValueError:
             QMessageBox.warning(self, _("Invalid size"), _("Width and height must be positive numbers (mm)."))
+            return None
+        return width_mm, height_mm
+
+    def _on_convert_clicked(self):
+        """Replace the edited rich text stamp by a classic stamp (plain texts)."""
+        size = self._read_size()
+        if size is None or self.stampItem is None:
             return
+        ret = QMessageBox.question(
+            self, _("Convert to classic stamp"),
+            _("The texts will keep their words but lose their formatting "
+              "(fonts, sizes, colours, bold, italic).\n\nConvert this stamp?"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes)
+        if ret != QMessageBox.StandardButton.Yes:
+            return
+        RichTextStamp().convertToClassic(
+            self.stampItem, self.scene,
+            nbr_html=self.editor_nbr.get_html(),
+            value_html=self.editor_val.get_html(),
+            desc_html=self.editor_desc.get_html(),
+            boxWidth=size[0], boxHeight=size[1],
+            pixmap=self.customPixmap)
+        self.accept()
+
+    def _on_action_clicked(self):
+        """Validate inputs and create or update the RichTextStamp group."""
+        size = self._read_size()
+        if size is None:
+            return
+        width_mm, height_mm = size
 
         desc_html = self.editor_desc.get_html()
         nbr_html = self.editor_nbr.get_html()
@@ -528,4 +565,4 @@ class RichTextStampDlg(QDialog):
                 pixmap=self.customPixmap
             )
 
-        self.accept()
+        self.accept()

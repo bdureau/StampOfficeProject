@@ -14,7 +14,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: pygettext.py 1.5\n"
 
-
 #: Stamp.py:172
 msgid "Add Stamp"
 msgstr ""
@@ -31,3 +30,8 @@ msgstr ""
 msgid "Edit Rich Text Stamp"
 msgstr ""
 
+msgid "Convert to Rich Text Stamp"
+msgstr ""
+
+msgid "Convert to Classic Stamp"
+msgstr ""

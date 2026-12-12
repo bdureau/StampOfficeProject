@@ -125,6 +125,7 @@ class Window(QMainWindow):
         self.tabs.currentChanged.connect(self.onTabChanged)
 
         self.currentAlbumName = ""      # full path of the album, with its .sta extension
+                                        # (without extension after an import, until saved)
         self._restored_unsaved = False  # True after restoring an autosave, until saved
         self._structure_modified = False  # pages added/removed/moved, page setup, album info
 
@@ -1108,7 +1109,7 @@ class Window(QMainWindow):
 
         album_file = Path(self.currentAlbumName) if self.currentAlbumName else None
         trash_box = None
-        if album_file is not None and album_file.is_file():
+        if album_file is not None and self._hasAlbumExtension(str(album_file)) and album_file.is_file():
             trash_box = QCheckBox(_("Also move the file '{name}' to the recycle bin").format(name=album_file.name))
             qm.setCheckBox(trash_box)
 
@@ -1801,16 +1802,32 @@ class Window(QMainWindow):
         Returns True if the album was saved.
         """
         if self.currentAlbumName:
-            return self._writeAlbum(self.currentAlbumName)
+            if self._hasAlbumExtension(self.currentAlbumName):
+                return self._writeAlbum(self.currentAlbumName)
+            # Name coming from an import (e.g. 'France' from 'France.xls'), or a
+            # file that is not a .sta: ask where to save, proposing '<name>.sta'
+            return self.saveAlbumAs()
         return self.saveAlbumAs()
 
     # Kept for compatibility with code calling the former name
     saveAlbumToFile = saveAlbum
 
+    @staticmethod
+    def _hasAlbumExtension(path: str) -> bool:
+        return bool(path) and Path(path).suffix.lower() == ".sta"
+
+    def _setImportedAlbumName(self, source_file: str):
+        """Name the current album after an imported file, without its original
+        extension: 'C:/albums/France.xls' -> 'C:/albums/France'. The '.sta'
+        extension is added when the album is saved (Save or Save As)."""
+        src = Path(source_file)
+        self.currentAlbumName = str(src.with_name(src.stem))
+        self.updateStatusFile(self.currentAlbumName)
+
     def saveAlbumAs(self) -> bool:
         """Ask for a file name, then save the album (.sta). Returns True if saved."""
         options = QFileDialog.Option.DontUseNativeDialog
-        start_dir = self.currentAlbumName or ""
+        start_dir = normalize_album_path(self.currentAlbumName) if self.currentAlbumName else ""
         fileName, _filter = QFileDialog.getSaveFileName(
             self, _("Save Album"), start_dir, _("Album Files (*.sta)"), options=options
         )
@@ -2642,6 +2659,11 @@ class Window(QMainWindow):
         if self.tabs.count() == 0:
             self.newPage("portrait", True)
 
+        # The album takes the name of the imported file (without '.txt')
+        if replace or not self.currentAlbumName:
+            self._setImportedAlbumName(fileName)
+        self._markModified()   # imported pages are not saved yet
+
         # Apply album language to the new scenes
         album_lang = self.album_metadata.get("language", "fr")
         for i in range(self.tabs.count()):
@@ -2728,6 +2750,11 @@ class Window(QMainWindow):
 
         if self.tabs.count() == 0:
             self.newPage("portrait", True)
+
+        # The album takes the name of the imported file (without '.xls')
+        if replace or not self.currentAlbumName:
+            self._setImportedAlbumName(fileName)
+        self._markModified()   # imported pages are not saved yet
 
         album_lang = self.album_metadata.get("language", "fr")
         for i in range(self.tabs.count()):

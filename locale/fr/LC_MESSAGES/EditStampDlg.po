@@ -56,3 +56,13 @@ msgstr "OK"
 
 msgid "Cancel"
 msgstr "Annuler"
+
+msgid "Convert to &rich text stamp"
+msgstr "Convertir en timbre en texte &enrichi"
+
+msgid ""
+"Replace this stamp by a rich text stamp with the same texts, size and "
+"picture"
+msgstr ""
+"Remplacer ce timbre par un timbre en texte enrichi avec les mêmes textes, la"
+" même taille et la même image"

@@ -174,7 +174,9 @@ class ConfigDlg(QDialog):
         conf = {**self.DEFAULTS, **dict(self.configParser.items(ConfigFile.SECTION))}
 
         self.selectedDatabaseCombo.addItem("SQLite", "sqlite")
-        self.selectedDatabaseCombo.addItem("Microsoft Access", "access")
+        if ConfigFile.access_supported():   # Windows only; SQLite alone on macOS / Linux
+            self.selectedDatabaseCombo.addItem("Microsoft Access", "access")
+        self.selectedDatabaseCombo.setEnabled(self.selectedDatabaseCombo.count() > 1)
         db_type = ConfigFile.normalize_db_type(conf["db_type"])
         self.selectedDatabaseCombo.setCurrentIndex(max(0, self.selectedDatabaseCombo.findData(db_type)))
         self.selectedDatabaseCombo.currentIndexChanged.connect(

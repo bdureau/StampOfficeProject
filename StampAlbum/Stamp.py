@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (
 )
 import math
 
-from PyQt6.QtGui import QPen, QPixmap, QTextCursor, QTextBlockFormat
+from PyQt6.QtGui import QPen, QPixmap, QTextCursor, QTextBlockFormat, QTextDocument, QFont
 from AppLanguage import translator
 # Set up gettext localization
 
@@ -44,6 +44,65 @@ def print_pixmap(pixmap, box_w_mm, box_h_mm, dpi=PRINT_DPI):
         return pixmap
     return pixmap.scaled(max_w, max_h, Qt.AspectRatioMode.KeepAspectRatio,
                          Qt.TransformationMode.SmoothTransformation)
+
+def plain_to_html(text: str, font: QFont = None, center: bool = True) -> str:
+    """Plain text of a classic stamp -> HTML of a rich text stamp, keeping its font."""
+    doc = QTextDocument()
+    if font is not None:
+        doc.setDefaultFont(font)
+    doc.setPlainText(text or "")
+    if center:
+        cursor = QTextCursor(doc)
+        cursor.select(QTextCursor.SelectionType.Document)
+        fmt = QTextBlockFormat()
+        fmt.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        cursor.mergeBlockFormat(fmt)
+    return doc.toHtml()
+
+
+def html_to_plain(html: str) -> str:
+    """HTML of a rich text stamp -> plain text of a classic stamp (formatting is lost)."""
+    doc = QTextDocument()
+    doc.setHtml(html or "")
+    return doc.toPlainText()
+
+
+def replace_stamp(stampItem, scene, macro_text: str, create):
+    """Replace a stamp group by the one returned by create(x, y), at the same
+    place, as a single undoable step (Ctrl+Z gives back the original stamp)."""
+    def box_center(group):
+        for child in group.childItems():
+            if str(child.data(0)) == "stampBox":
+                return child.sceneBoundingRect().center()
+        return None
+
+    top_left = stampItem.sceneBoundingRect().topLeft()
+    old_center = box_center(stampItem)
+
+    def create_in_place(x, y):
+        group = create(x, y)
+        # The texts are laid out differently in the two kinds of stamps: keep the
+        # mount box exactly where it was, so that the stamp does not move on the page
+        new_center = box_center(group) if group is not None else None
+        if old_center is not None and new_center is not None:
+            group.moveBy(old_center.x() - new_center.x(), old_center.y() - new_center.y())
+        return group
+
+    undo_stack = getattr(scene, 'undoStack', None)
+    if undo_stack is not None:
+        from UndoCommands import DeleteItemsCommand
+        undo_stack.beginMacro(macro_text)
+        undo_stack.push(DeleteItemsCommand(scene, [stampItem]))
+        group = create_in_place(top_left.x(), top_left.y())
+        undo_stack.endMacro()
+    else:
+        scene.removeItem(stampItem)
+        group = create_in_place(top_left.x(), top_left.y())
+    if group is not None:
+        scene.clearSelection()
+        group.setSelected(True)
+    return group
+
 
 class Stamp:
     """Helper class providing methods to generate and modify stamp graphic groups."""
@@ -346,6 +405,22 @@ class Stamp:
             scene.removeItem(stampItem)
             self.createStampPix(scene, nbr, value, desc, boxWidth, boxHeight, top_left.x(), top_left.y(), pixmap)
 
+    def convertToRichText(self, stampItem, scene, nbr: str, value: str, desc: str,
+                          boxWidth: float, boxHeight: float, pixmap: QPixmap):
+        """Replace a classic stamp by a rich text stamp with the same texts, size,
+        picture and position. The font of each text of the classic stamp is kept."""
+        fonts = {str(c.data(0)): c.font() for c in stampItem.childItems()
+                 if isinstance(c, QGraphicsTextItem)}
+        desc_html = plain_to_html(desc, fonts.get("stampDesc"))
+        nbr_html = plain_to_html(nbr, fonts.get("stampNbr"))
+        value_html = plain_to_html(value, fonts.get("stampValue"))
+        rich = RichTextStamp()
+        return replace_stamp(
+            stampItem, scene, _("Convert to Rich Text Stamp"),
+            lambda x, y: rich.createRichStampPix(scene, nbr_html, value_html, desc_html,
+                                                 boxWidth, boxHeight, x, y, pixmap))
+
+
 class RichTextStamp(Stamp):
     """
     Dedicated graphics item group representing an autonomous rich-text stamp.
@@ -517,4 +592,12 @@ class RichTextStamp(Stamp):
                 boxWidth, boxHeight, top_left.x(), top_left.y(), pixmap
             )
 
-
+    def convertToClassic(self, stampItem, scene, nbr_html: str, value_html: str,
+                         desc_html: str, boxWidth: float, boxHeight: float, pixmap: QPixmap):
+        """Replace a rich text stamp by a classic stamp with the same texts (as plain
+        text: fonts, colours and styles are lost), size, picture and position."""
+        nbr, value, desc = html_to_plain(nbr_html), html_to_plain(value_html), html_to_plain(desc_html)
+        return replace_stamp(
+            stampItem, scene, _("Convert to Classic Stamp"),
+            lambda x, y: Stamp.createStampPix(self, scene, nbr, value, desc,
+                                              boxWidth, boxHeight, x, y, pixmap))

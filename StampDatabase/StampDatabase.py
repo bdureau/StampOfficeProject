@@ -59,6 +59,7 @@ from SDAppPaths import get_locale_dir, get_config_path
 from SDAppLanguage import get_language, translator
 from StampOfficeCommon.SuiteIcons import suite_icon, TOOLBAR_SIZE
 from StampOfficeCommon import CatalogueSync
+from StampOfficeCommon import ConfigFile
 
 _ = translator('StampDatabase')   # follows live language changes
 
@@ -427,6 +428,10 @@ class MainWindow(QMainWindow):
         # Text set by the current mode: Convert to SQLite / to Access
         self.act_convert_format = self._action("", "convert_one", self.convert_other_format)
         self._update_convert_action()
+        # Microsoft Access cannot be opened on macOS / Linux: SQLite only there
+        if not ConfigFile.access_supported():
+            self.act_convert_access.setVisible(False)
+            self.act_convert_format.setVisible(False)
         self.act_export_csv = self._action(_("Export to CSV..."), "csv_export", self.export_csv)
         self.act_export_xlsx = self._action(_("Export to Excel (.xlsx)..."), "xlsx_export", self.export_xlsx)
         self.act_db_info = self._action(_("Database Information..."), "db_info", self.open_db_info)

@@ -48,6 +48,8 @@ class EditStampDlg(QDialog):
     def __init__(self, stampObj, parent=None):
         super(EditStampDlg, self).__init__(parent)
         self.setWindowTitle(_("Edit stamp"))
+        # True when the dialog is closed with "Convert to rich text stamp"
+        self.convertRequested = False
         self.createDlg(stampObj)
 
 
@@ -87,6 +89,13 @@ class EditStampDlg(QDialog):
         buttonBox = QDialogButtonBox(Qt.Orientation.Horizontal)
         buttonBox.addButton(imageButton, QDialogButtonBox.ButtonRole.ActionRole)
         imageButton.clicked.connect(self.loadImage)
+
+        # Convert this classic stamp into a rich text stamp (texts can then be formatted)
+        convertButton = QPushButton(_("Convert to &rich text stamp"))
+        convertButton.setToolTip(_("Replace this stamp by a rich text stamp with the same texts, "
+                                   "size and picture"))
+        buttonBox.addButton(convertButton, QDialogButtonBox.ButtonRole.ActionRole)
+        convertButton.clicked.connect(self.convertToRichText)
 
         # OK and Cancel standard dialog buttons
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
@@ -158,6 +167,11 @@ class EditStampDlg(QDialog):
                 self.pochetteList.setCurrentItem(pochetteItem[0])
             else:
                 self.pochetteList.setCurrentRow(0)
+
+    def convertToRichText(self):
+        """Close the dialog asking the page to convert the stamp (see Page.editStamp)."""
+        self.convertRequested = True
+        self.accept()
 
     def getBoxInfo(self, box):
         """Retrieve box dimensions from the active database."""

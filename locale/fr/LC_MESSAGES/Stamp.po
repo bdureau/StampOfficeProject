@@ -27,3 +27,9 @@ msgstr "Ajouter un timbre en texte enrichi"
 
 msgid "Edit Rich Text Stamp"
 msgstr "Modifier le timbre en texte enrichi"
+
+msgid "Convert to Rich Text Stamp"
+msgstr "Convertir en timbre en texte enrichi"
+
+msgid "Convert to Classic Stamp"
+msgstr "Convertir en timbre classique"
