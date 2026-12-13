@@ -13,7 +13,7 @@ from ResizablePixmapItem import ResizablePixmapItem
 from PyQt6.QtCore import Qt, QRectF, QMarginsF
 from PyQt6 import QtCore, QtGui
 from PyQt6.QtWidgets import (
-    QGraphicsScene, QGraphicsTextItem, QGraphicsItemGroup
+    QGraphicsScene, QGraphicsTextItem, QGraphicsItemGroup, QMessageBox
 )
 from PyQt6.QtGui import QBrush, QPainter, QPixmap, QFont, QTextCursor, QTextBlockFormat, \
     QPageLayout, QPageSize
@@ -25,6 +25,9 @@ from EditStampDlg import EditStampDlg
 from PageBorder import PageBorder
 from PyQt6.QtGui import QUndoStack
 from UndoCommands import AddItemCommand, DeleteItemsCommand, MoveCommand, EditTextCommand, text_item_state
+import logging
+
+log = logging.getLogger(__name__)
 
 _ = translator('Page')   # follows live language changes
 
@@ -353,7 +356,7 @@ class Page(QGraphicsScene):
                 # Undoable, and marks the album as modified
                 self.undoStack.push(EditTextCommand(item, old_state, _("Edit Rich Text")))
         except Exception as e:
-            print(f"Error editing rich text: {e}")
+            log.exception("Error editing rich text: %s", e)
 
     def clearPage(self):
         """Remove all items from the current page (annulable avec Ctrl+Z)."""
@@ -412,30 +415,7 @@ class Page(QGraphicsScene):
                 return
 
         except Exception as e:
-            print(f"Error during item editing: {e}")
-
-    def printObjectDebugInfo(self):
-        """Print debug information for selected scene items."""
-        items = self.selectedItems()
-        nbrOfItems = len(items)
-
-        if nbrOfItems > 1:
-            print("more than one item selected")
-            return
-
-        if nbrOfItems == 0:
-            print("no items selected")
-            return
-
-        for item in items:
-            itemType = item.type().real
-            if itemType == 10:
-                print(item.data(0))
-                print("stamp")
-                print(item.pos().x())
-                print(item.pos().y())
-            elif itemType == 8:
-                print("text label")
+            log.exception("Error during item editing: %s", e)
 
     def editLabel(self, item):
         """Edit a standard text item using TextDlg."""
@@ -513,10 +493,14 @@ class Page(QGraphicsScene):
 
     def printPreview(self):
         """Display print preview for the current page."""
-        previewDialog = QPrintPreviewDialog()
-        previewDialog.printer().setResolution(QPrinter.PrinterMode.HighResolution.value)
-        previewDialog.printer().setOutputFormat(QPrinter.OutputFormat.PdfFormat)
-        self.apply_page_layout(previewDialog.printer())
+        # High-resolution printer, sent to the real printer chosen in the dialog.
+        # (Formerly setResolution(HighResolution.value) asked for 2 dpi, and the
+        # output was forced to PDF with no file name: "Print" printed nothing.)
+        self._previewPrinter = QPrinter(QPrinter.PrinterMode.HighResolution)
+        self.apply_page_layout(self._previewPrinter)
+        views = self.views()
+        previewDialog = QPrintPreviewDialog(self._previewPrinter,
+                                            views[0].window() if views else None)
 
         previewDialog.paintRequested.connect(self.createPreview)
         previewDialog.exec()
@@ -526,9 +510,6 @@ class Page(QGraphicsScene):
         p = QPainter(printer)
         self.renderToPrinter(p, printer)
         p.end()
-
-    def printPage(self):
-        print("Print page")
 
     def drawGid(self):
         pixmap = QPixmap(10, 10)
@@ -935,153 +916,21 @@ class Page(QGraphicsScene):
         self.mouse_press_positions.clear()
 
     def autoArrangeStamps(self):
-        """Arrange stamps by stamp number, aligning rows relative to the stamp images."""
-        # 1. Filter stamps to arrange (supports both stampGroup and richTextStampGroup)
-        valid_types = {"stampGroup", "richTextStampGroup"}
-        selected_stamps = [
-            it for it in self.selectedItems()
-            if it.parentItem() is None and str(it.data(0)) in valid_types
-        ]
-        stamps = selected_stamps if len(selected_stamps) > 1 else [
-            it for it in self.items()
-            if it.parentItem() is None and str(it.data(0)) in valid_types
-        ]
-
-        if not stamps:
-            return
-
-        # Save initial positions for the Undo stack (Ctrl+Z)
-        old_positions = [it.pos() for it in stamps]
-
-        # 2. Natural sequential sorting by stamp number (e.g., 1, 2, 10 instead of 1, 10, 2)
-        def get_stamp_number_key(stamp):
-            nbr_item = next((c for c in stamp.childItems() if str(c.data(0)) == "stampNbr"), None)
-            if nbr_item:
-                text = nbr_item.toPlainText().strip() if hasattr(nbr_item, "toPlainText") else ""
-            else:
-                text = ""
-
-            import re
-            parts = re.split(r'(\d+)', text)
-            return [int(p) if p.isdigit() else p.lower() for p in parts if p]
-
-        stamps.sort(key=get_stamp_number_key)
-
-        # 3. Retrieve bounding boundaries from the page border or scene
-        border_item = next((it for it in self.items() if it.data(0) == "borderGroup"), None)
-        if border_item:
-            border_rect = border_item.sceneBoundingRect()
-            padding = 10.0  # Internal safety padding
-            min_x_limit = border_rect.left() + padding
-            max_x_limit = border_rect.right() - padding
-            min_y_limit = border_rect.top() + padding
-            max_y_limit = border_rect.bottom() - padding
-        else:
-            px_w = self.sceneRect().width()
-            px_h = self.sceneRect().height()
-            min_x_limit = 50.0
-            max_x_limit = px_w - 50.0
-            min_y_limit = 100.0
-            max_y_limit = px_h - 100.0
-
-        available_w = max(100.0, max_x_limit - min_x_limit)
-
-        # 4. Spacing configuration
-        h_spacing = 20.0
-        v_spacing = 25.0
-
-        # 5. Row distribution without horizontal overflow
-        rows = []
-        current_row = []
-        current_row_w = 0.0
-
-        for stamp in stamps:
-            stamp_w = stamp.boundingRect().width()
-            if current_row and (current_row_w + h_spacing + stamp_w > available_w):
-                rows.append(current_row)
-                current_row = [stamp]
-                current_row_w = stamp_w
-            else:
-                if current_row:
-                    current_row_w += h_spacing + stamp_w
-                else:
-                    current_row_w = stamp_w
-                current_row.append(stamp)
-
-        if current_row:
-            rows.append(current_row)
-
-        # 6. Helper function to inspect the stamp image position and dimensions
-        def get_image_info(stamp):
-            """
-            Return the Y offset and height of the image relative to the stamp group.
-            Falls back to stampBox if no valid image is found.
-            """
-            img_item = next((c for c in stamp.childItems() if str(c.data(0)) == "pixmapItem"), None)
-            if img_item and hasattr(img_item, "pixmap") and not img_item.pixmap().isNull():
-                h = img_item.boundingRect().height() * img_item.scale()
-                return img_item.y(), h
-
-            box_item = next((c for c in stamp.childItems() if str(c.data(0)) == "stampBox"), None)
-            if box_item:
-                return box_item.y(), box_item.boundingRect().height()
-
-            return 0.0, stamp.boundingRect().height()
-
-        # Compute total required block height
-        row_heights = [max(s.boundingRect().height() for s in row) for row in rows]
-        total_block_h = sum(row_heights) + (len(rows) - 1) * v_spacing
-
-        # Global vertical centering
-        current_y = min_y_limit + max(0.0, (max_y_limit - min_y_limit - total_block_h) / 2.0)
-
-        # 7. Row-by-row placement with vertical alignment centered on images
-        for i, row in enumerate(rows):
-            total_stamps_w = sum(s.boundingRect().width() for s in row)
-            actual_row_w = total_stamps_w + (len(row) - 1) * h_spacing
-            current_x = min_x_limit + max(0.0, (available_w - actual_row_w) / 2.0)
-
-            # Compute vertical center coordinates for all images in the row
-            img_centers = []
-            for stamp in row:
-                img_y, img_h = get_image_info(stamp)
-                img_centers.append(img_y + (img_h / 2.0))
-
-            target_img_center = max(img_centers) if img_centers else 0.0
-
-            for stamp in row:
-                img_y, img_h = get_image_info(stamp)
-                stamp_img_center = img_y + (img_h / 2.0)
-
-                # Vertical delta to align image centers across the row
-                y_adjust = target_img_center - stamp_img_center
-
-                target_x = current_x - stamp.boundingRect().x()
-                target_y = current_y + y_adjust - stamp.boundingRect().y()
-
-                stamp_w = stamp.boundingRect().width()
-                stamp_h = stamp.boundingRect().height()
-
-                # Boundary clamping to prevent overflowing outside the border
-                final_x = max(min_x_limit, min(target_x, max_x_limit - stamp_w))
-                final_y = max(min_y_limit, min(target_y, max_y_limit - stamp_h))
-
-                stamp.setPos(final_x, final_y)
-                current_x += stamp_w + h_spacing
-
-            current_y += row_heights[i] + v_spacing
-
-        # 8. Record the aggregated position changes into the Undo stack
-        moved_items = []
-        old_moved_positions = []
-        for it, old_pos in zip(stamps, old_positions):
-            if it.pos() != old_pos:
-                moved_items.append(it)
-                old_moved_positions.append(old_pos)
-
-        if moved_items:
-            cmd = MoveCommand(moved_items, old_moved_positions)
-            self.undoStack.push(cmd)
+        """Automatic layout of the page (or of the selected stamps), in the style of
+        classic album pages: see AutoArrange.py. One Ctrl+Z undoes it."""
+        from AutoArrange import auto_arrange
+        moved, fits = auto_arrange(self)
+        if moved:
+            items = [it for it, _old in moved]
+            old_positions = [old for _it, old in moved]
+            self.undoStack.push(MoveCommand(items, old_positions, _("Automatic Layout")))
+        if not fits:
+            views = self.views()
+            QMessageBox.warning(
+                views[0].window() if views else None, _("Automatic Layout"),
+                _("This page is too full: some stamps go beyond the frame.\n\n"
+                  "Move some stamps to another page, or make them smaller, "
+                  "then run the automatic layout again."))
 
     def clearGuides(self):
         """Remove all guidelines from the page."""

@@ -17,6 +17,9 @@ from PyQt6.QtWidgets import (
 from AppLanguage import translator
 
 from SAAppPaths import get_images_dir, get_config_value
+import logging
+
+log = logging.getLogger(__name__)
 # Set up gettext localization
 _ = translator('RichTextDlg')   # follows live language changes
 
@@ -47,7 +50,7 @@ class RichTextDlg(QDialog):
             from SpellHighlighter import SpellHighlighter
             self.highlighter = SpellHighlighter(self.editor.document(), language=self.album_language)
         except Exception as e:
-            print(f"[RichTextDlg] Spell checker initialization skipped: {e}")
+            log.info("Spell checker initialization skipped: %s", e)
 
         if self.text_item:
             self.editor.blockSignals(True)

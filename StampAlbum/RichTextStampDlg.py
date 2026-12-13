@@ -26,6 +26,9 @@ from Databases import DB
 from SAAppPaths import get_images_dir, get_config_value, list_countries
 from Stamp import RichTextStamp
 from AppLanguage import translator
+import logging
+
+log = logging.getLogger(__name__)
 
 # Setup gettext localization
 _ = translator('RichTextStampDlg')   # follows live language changes
@@ -312,7 +315,7 @@ class RichTextStampDlg(QDialog):
             try:
                 self.db = DB(countries[0])
             except Exception as e:
-                print(f"Database error loading mount boxes: {e}")
+                log.warning("Database error loading mount boxes: %s", e)
                 self.db = None
 
     def _create_ui(self):
@@ -565,4 +568,4 @@ class RichTextStampDlg(QDialog):
                 pixmap=self.customPixmap
             )
 
-        self.accept()
+        self.accept()

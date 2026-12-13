@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 from PyQt6 import sip
 from ResizablePixmapItem import ResizablePixmapItem
+import ClipboardPaste
 from PageBorder import PageBorder
 from SAAboutDlg import AboutDlg
 from PyQt6.QtCore import Qt
@@ -58,6 +59,9 @@ from datetime import datetime
 from AlbumInfoDlg import AlbumInfoDlg
 
 from RichTextStampDlg import RichTextStampDlg
+import logging
+
+log = logging.getLogger(__name__)
 
 # Set up gettext localization
 _ = translator('MainWindow')   # follows live language changes
@@ -862,7 +866,7 @@ class Window(QMainWindow):
             if hasattr(widget, 'view') and widget.view and widget.view.scene():
                 scene = widget.view.scene()
                 for item in scene.items():
-                    if item.parentItem() is None and item.data(0) == "stampGroup":
+                    if item.parentItem() is None and item.data(0) in ("stampGroup", "richTextStampGroup"):
                         total += 1
         return total
 
@@ -1644,7 +1648,11 @@ class Window(QMainWindow):
             item = QGraphicsTextItem()
             item.setHtml(html_content)
 
-            item.setTextWidth(-1)
+            try:
+                text_width = float(richLabel.findtext('text_width', '-1'))
+            except ValueError:
+                text_width = -1
+            item.setTextWidth(text_width if text_width > 0 else -1)
             item.setPos(x, y)
             item.setData(0, "richTextLabel")
             item.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
@@ -1887,6 +1895,9 @@ class Window(QMainWindow):
 
                 if item_type == "richTextLabel":
                     ET.SubElement(textLbl, "html_label").text = item.toHtml()
+                    # Optional (ignored by older versions): wrapping width of the text
+                    if item.textWidth() > 0:
+                        ET.SubElement(textLbl, "text_width").text = str(item.textWidth())
                 else:
                     ET.SubElement(textLbl, "label").text = item.toPlainText()
 
@@ -2159,9 +2170,10 @@ class Window(QMainWindow):
 
     def printPreviewAllPages(self):
         """Open print preview dialog for all pages."""
-        previewDialog = QPrintPreviewDialog()
-        previewDialog.printer().setResolution(QPrinter.PrinterMode.HighResolution.value)
-        previewDialog.printer().setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+        # High-resolution printer, sent to the real printer chosen in the dialog
+        # (formerly 2 dpi and output forced to PDF with no file name).
+        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+        previewDialog = QPrintPreviewDialog(printer, self)
         previewDialog.paintRequested.connect(self.createPreview)
         previewDialog.exec()
 
@@ -2249,10 +2261,15 @@ class Window(QMainWindow):
             self._paste_state["first_step"] = 0
 
     def paste(self):
-        """Paste the items of the clipboard on the current page (one Ctrl+Z undoes it)."""
+        """Paste the items of the clipboard on the current page (one Ctrl+Z undoes it).
+        Objects copied in StampAlbum are pasted as they are; what comes from another
+        application becomes an image, a text or a rich text object."""
         scene = self.getCurrentPageScene()
         mime = QApplication.clipboard().mimeData()
-        if not scene or mime is None or not mime.hasFormat(CLIPBOARD_MIME_TYPE):
+        if not scene or mime is None:
+            return
+        if not mime.hasFormat(CLIPBOARD_MIME_TYPE):
+            self.pasteFromOtherApplication(scene, mime)
             return
         data = bytes(mime.data(CLIPBOARD_MIME_TYPE))
         try:
@@ -2289,6 +2306,88 @@ class Window(QMainWindow):
             item.setSelected(True)
         scene.undoStack.endMacro()
         staging.deleteLater()
+
+    # ------------------------------------------------------------------ paste from
+    # ------------------------------------------------------------------ other apps
+    def _pageSizePx(self, scene):
+        return (getattr(scene, "page_width_mm", 210.0) * ClipboardPaste.MM_TO_PX,
+                getattr(scene, "page_height_mm", 297.0) * ClipboardPaste.MM_TO_PX)
+
+    def _pastePosition(self, scene, width, height):
+        """Top-left corner for a pasted object: centred in the visible part of the
+        page, and moved one step further while another object is already there
+        (several pastes in a row do not pile up on top of each other)."""
+        view = self.getCurrentPage()
+        if view is not None:
+            center = view.mapToScene(view.viewport().rect().center())
+        else:
+            center = scene.sceneRect().center()
+        page_w, page_h = self._pageSizePx(scene)
+        x = min(max(0.0, center.x() - width / 2), max(0.0, page_w - width))
+        y = min(max(0.0, center.y() - height / 2), max(0.0, page_h - height))
+        taken = {(round(it.x()), round(it.y())) for it in scene.items() if it.parentItem() is None}
+        while (round(x), round(y)) in taken:
+            x += PASTE_OFFSET
+            y += PASTE_OFFSET
+        return x, y
+
+    @staticmethod
+    def _setMovableText(item, label_type):
+        item.setData(0, label_type)
+        item.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
+        item.setFlags(QGraphicsTextItem.GraphicsItemFlag.ItemIsMovable |
+                      QGraphicsTextItem.GraphicsItemFlag.ItemIsSelectable)
+
+    def _newPastedTextItem(self, scene, kind, content):
+        """Text object (plain text) or rich text object (formatted text)."""
+        item = QGraphicsTextItem()
+        if kind == "rich":
+            item.setHtml(content)
+            item.setTextWidth(-1)
+            item.setTextWidth(ClipboardPaste.rich_text_width(item, self._pageSizePx(scene)[0]))
+            self._setMovableText(item, "richTextLabel")
+        else:
+            # Same look as a text created with the "Text" tool
+            item.setPlainText(content.replace("\r\n", "\n").rstrip("\n"))
+            item.setFont(QFont(get_config_value('default_font', 'Arial'), 10))
+            item.setTextWidth(item.boundingRect().size().width())
+            cursor = item.textCursor()
+            cursor.select(QTextCursor.SelectionType.Document)
+            block_format = QTextBlockFormat()
+            block_format.setAlignment(Qt.AlignmentFlag.AlignLeft)
+            cursor.mergeBlockFormat(block_format)
+            cursor.clearSelection()
+            item.setTextCursor(cursor)
+            self._setMovableText(item, "textLabel")
+        return item
+
+    def pasteFromOtherApplication(self, scene, mime) -> bool:
+        """Paste what another application copied: picture(s) -> image object(s),
+        text without formatting -> text object, formatted text -> rich text object."""
+        items = []
+        page_w, page_h = self._pageSizePx(scene)
+        for pixmap in ClipboardPaste.clipboard_pixmaps(mime):
+            pixmap, scale = ClipboardPaste.fit_pixmap(pixmap, page_w, page_h)
+            item = ResizablePixmapItem(pixmap)
+            item.setScale(scale)
+            items.append((item, pixmap.width() * scale, pixmap.height() * scale))
+        if not items:
+            kind, content = ClipboardPaste.clipboard_text(mime)
+            if kind is None:
+                return False
+            item = self._newPastedTextItem(scene, kind, content)
+            rect = item.boundingRect()
+            items.append((item, rect.width(), rect.height()))
+
+        scene.clearSelection()
+        scene.undoStack.beginMacro(_("Paste"))
+        for item, width, height in items:
+            x, y = self._pastePosition(scene, width, height)
+            item.setPos(x, y)
+            scene.addItemWithUndo(item, _("Paste"))
+            item.setSelected(True)
+        scene.undoStack.endMacro()
+        return True
 
     def createNewStamp(self):
         """Open creation dialog to insert a new stamp item."""
@@ -2383,7 +2482,6 @@ class Window(QMainWindow):
 
     def gridOnOff(self):
         """Toggle grid pattern background in active scene."""
-        print("gridOnOff")
         child = self.getCurrentPageScene()
         if child:
             if child.gridOn:
@@ -2391,7 +2489,6 @@ class Window(QMainWindow):
                 child.setBackgroundBrush(QBrush(Qt.GlobalColor.white))
                 child.gridOn = False
             else:
-                print("drawGrid")
                 child.setBackgroundBrush(QBrush(self.drawGrid()))
                 child.gridOn = True
 
@@ -2433,8 +2530,11 @@ class Window(QMainWindow):
         if not pixmap_bytes:
             return pixmap
         ba = QtCore.QByteArray().fromBase64(pixmap_bytes.encode())
-        if not pixmap.loadFromData(ba, "PNG"):
-            print("Warning: unreadable image data in album file")
+        # Format detected from the data: PNG (all albums written so far) and also
+        # JPEG or other formats, so that a later version may store photos as JPEG
+        # (3x smaller) without these files showing empty pictures here.
+        if not pixmap.loadFromData(ba):
+            log.warning("Unreadable image data in album file")
         return pixmap
 
     def getCurrentPageScene(self):
@@ -2470,9 +2570,7 @@ class Window(QMainWindow):
         if not scene:
             return
 
-        if event.key() == Qt.Key.Key_Escape:
-            scene.printObjectDebugInfo()
-        elif event.key() == Qt.Key.Key_Delete:
+        if event.key() == Qt.Key.Key_Delete:
             qm = QMessageBox()
             ret = qm.question(self, _('Delete Object'), _("Are you sure you want to delete those objects?"),
                               qm.StandardButton.Yes | qm.StandardButton.No)

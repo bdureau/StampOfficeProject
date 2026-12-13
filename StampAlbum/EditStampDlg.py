@@ -212,4 +212,5 @@ class EditStampDlg(QDialog):
             self.set_image_from_path(fileName)
 
     def changeFont(self):
-        print("change font")
+        """Not used yet (kept for the font button of older versions)."""
+        pass

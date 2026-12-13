@@ -21,6 +21,9 @@ from Databases import DB
 from SAAppPaths import list_countries
 from Stamp import Stamp
 from AppLanguage import translator
+import logging
+
+log = logging.getLogger(__name__)
 
 _ = translator('CustomStampDlg')   # follows live language changes
 
@@ -119,7 +122,7 @@ class CustomStampDlg(QDialog):
             try:
                 self.db = DB(countries[0])
             except Exception as e:
-                print(f"Database error loading mount boxes: {e}")
+                log.warning("Database error loading mount boxes: %s", e)
                 self.db = None
 
     def _create_ui(self):

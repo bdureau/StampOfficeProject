@@ -34,16 +34,10 @@ class GraphicsView(QtWidgets.QGraphicsView):
 
         self.current_zoom = 1.0
 
-        QShortcut(
-            QtGui.QKeySequence(QtGui.QKeySequence.StandardKey.Copy),
-            self,
-            activated=self.copy_items
-        )
-        QShortcut(
-             QtGui.QKeySequence(QtGui.QKeySequence.StandardKey.Paste),
-             self,
-             activated=self.paste_items,
-        )
+        # Ctrl+C / Ctrl+V are the shortcuts of the Edit menu actions (Copy / Paste),
+        # which act on the current page. They must NOT also be declared here with a
+        # QShortcut: Qt then finds two identical shortcuts ("Ambiguous shortcut
+        # overload") and triggers neither of them.
 
         # Allow drag and drop on the view
         self.setAcceptDrops(True)

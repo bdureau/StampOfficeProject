@@ -8,6 +8,9 @@ spelling errors in real-time with a red wavy underline.
 import re
 from PyQt6.QtGui import QSyntaxHighlighter, QTextCharFormat, QColor
 from spellchecker import SpellChecker
+import logging
+
+log = logging.getLogger(__name__)
 
 WORD_PATTERN = re.compile(r"\b[^\W\d_]+\b")
 
@@ -43,7 +46,7 @@ class SpellHighlighter(QSyntaxHighlighter):
         try:
             self.spell = SpellChecker(language=self.language)
         except Exception as e:
-            print(f"[SpellHighlighter] Error loading dictionary for '{self.language}': {e}")
+            log.warning("Error loading dictionary for %r: %s", self.language, e)
             self.spell = None
 
         self.rehighlight()

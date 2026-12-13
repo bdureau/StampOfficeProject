@@ -14,6 +14,9 @@ import math
 
 from PyQt6.QtGui import QPen, QPixmap, QTextCursor, QTextBlockFormat, QTextDocument, QFont
 from AppLanguage import translator
+import logging
+
+log = logging.getLogger(__name__)
 # Set up gettext localization
 
 _ = translator('Stamp')   # follows live language changes
@@ -65,6 +68,23 @@ def html_to_plain(html: str) -> str:
     doc = QTextDocument()
     doc.setHtml(html or "")
     return doc.toPlainText()
+
+
+def refresh_group_bounds(group):
+    """Make Qt compute again the bounding rectangle of a stamp group.
+
+    QGraphicsItemGroup computes its rectangle only when an item is added to it:
+    when its parts are moved afterwards (the texts are centred under the box,
+    then everything is shifted to the top-left corner), the rectangle stays
+    where the parts were. Everything that relies on it was then wrong: editing
+    a stamp moved it by several mm, alignment, selection frame...
+    Removing and adding back the parts, in the same order, keeps their
+    positions and their stacking order."""
+    children = group.childItems()
+    for child in children:
+        group.removeFromGroup(child)
+    for child in children:
+        group.addToGroup(child)
 
 
 def replace_stamp(stampItem, scene, macro_text: str, create):
@@ -128,7 +148,7 @@ class Stamp:
         pixmap = QPixmap(str(picture)) if picture else QPixmap()
 
         if pixmap.isNull():
-            print(f"Image not found or invalid: {picture}")
+            log.warning("Image not found or invalid: %s", picture)
         self.createStampPix(scene, nbr, value, desc, boxWidth, boxHeight, x, y, pixmap)
 
     def createStampPix(self, scene, nbr, value, desc, boxWidth, boxHeight, x, y, pixmap):
@@ -249,6 +269,7 @@ class Stamp:
         children_rect = group.childrenBoundingRect()
         for child in group.childItems():
             child.moveBy(-children_rect.x(), -children_rect.y())
+        refresh_group_bounds(group)
 
         # 8. Set final absolute position in scene
         group.setPos(x, y)
@@ -262,7 +283,6 @@ class Stamp:
     # Create stamp
     # this can be used for old version
     def createStampPixOldVersion(self, scene, nbr, value, desc, boxWidth, boxHeight, x, y, pixmap):
-        print("createStampPix")
         stampDesc = QGraphicsTextItem(desc)
 
         stampDesc.setTextWidth(stampDesc.boundingRect().size().width())
@@ -279,7 +299,6 @@ class Stamp:
         stampDesc.setPos(0, 0)
 
         stampDesc.setFlags(QGraphicsTextItem.GraphicsItemFlag.ItemIsMovable | QGraphicsTextItem.GraphicsItemFlag.ItemIsSelectable)
-        print("created desc")
 
         stampBox = QGraphicsRectItem(0, 0, boxWidth / (25.4 / 96.0), boxHeight / (25.4 / 96.0))
 
@@ -307,8 +326,6 @@ class Stamp:
         else:
             image_scale = scale2
 
-        print("image_scale")
-        print(image_scale)
         pixmapitem.setScale(image_scale)
 
         pixmapitem.setPos(stampBox.x() + stampBox.boundingRect().size().width() / 2 - (
@@ -359,13 +376,10 @@ class Stamp:
         stampObj = {}
         childrenItems = stampItem.childItems()
         for childItem in childrenItems:
-            print(childItem.type().real)
-            print(childItem.data(0))
             # 8 is a text item
             # 7 is a pixmap item
             # 3 is a box
             if childItem.type().real == 8:
-                print(childItem.toPlainText())
                 stampObj[childItem.data(0) + '_text'] = childItem.toPlainText()
             elif childItem.type().real == 7:
                 stampObj[childItem.data(0) + '_image'] = childItem.pixmap()
@@ -378,7 +392,6 @@ class Stamp:
                 stampObj[childItem.data(0) + '_boxWidth'] = int(childItem.data(1))
                 stampObj[childItem.data(0) + '_boxHeight'] = int(childItem.data(2))
 
-        print(stampObj)
         return stampObj
 
     def updateStamp(self, stampItem, stampObj, scene):
@@ -529,6 +542,7 @@ class RichTextStamp(Stamp):
         children_rect = group.childrenBoundingRect()
         for child in group.childItems():
             child.moveBy(-children_rect.x(), -children_rect.y())
+        refresh_group_bounds(group)
 
         group.setPos(x, y)
 

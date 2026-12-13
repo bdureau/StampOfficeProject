@@ -48,11 +48,6 @@ class StampDlg(QDialog):
         if lastStampObj is None:
             lastStampObj = {'country': None, 'type': None, 'year': None, 'nbr': None}
         self.createDlg(lastStampObj)
-        if lastStampObj['country'] is not None:
-            print(lastStampObj['country'])
-            print(lastStampObj['year'])
-            print(lastStampObj['type'])
-            print(lastStampObj['nbr'])
 
 
     def done(self, result):
@@ -274,7 +269,6 @@ class StampDlg(QDialog):
         self.selectedCountryCombo.blockSignals(False)
 
         self.currentCountry = target_country
-        print("self.currentCountry:"+self.currentCountry)
         # open the first country
         #self.db = DB(self.currentCountry)
 
@@ -409,7 +403,6 @@ class StampDlg(QDialog):
             retPochette = self.db.getPochette(stampNbr, stampType, stampYear, stampKey)
 
             if len(retPochette) > 0:
-                print(retPochette[0])
                 pochetteItem = self.pochetteList.findItems(retPochette[0], Qt.MatchFlag.MatchExactly)
 
                 if len(pochetteItem) > 0:
@@ -496,7 +489,6 @@ class StampDlg(QDialog):
 
     def pochetteClicked(self, item):
         """Callback for pochette list item selection."""
-        print("Current pochette %s" % item.text())
 
     def getPhotoName(self, stampNumber, stampType, stampSubNbr):
         """Picture file name of a stamp (shared rule, see PhotoNames.py)."""

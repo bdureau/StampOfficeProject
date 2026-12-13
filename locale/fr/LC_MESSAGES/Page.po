@@ -39,3 +39,15 @@ msgstr "Modifier le texte"
 
 msgid "Edit Rich Text"
 msgstr "Modifier le texte enrichi"
+
+msgid "Automatic Layout"
+msgstr "Disposition automatique"
+
+msgid ""
+"This page is too full: some stamps go beyond the frame.\n"
+"\n"
+"Move some stamps to another page, or make them smaller, then run the automatic layout again."
+msgstr ""
+"Cette page est trop pleine : des timbres dépassent du cadre.\n"
+"\n"
+"Déplacez des timbres vers une autre page, ou réduisez leur taille, puis relancez la disposition automatique."
