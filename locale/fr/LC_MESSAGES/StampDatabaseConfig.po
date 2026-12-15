@@ -45,3 +45,6 @@ msgid ""
 msgstr ""
 "Configuration mise à jour avec succès.\n"
 "S'il vous plait redémarrer l'application pour prendre en compte les changements."
+
+msgid "Packages web site:"
+msgstr "Site des paquets :"

@@ -123,6 +123,12 @@ class Page(QGraphicsScene):
         self.gridOn = False
         self.album_language = "fr"
 
+    def frameRect(self):
+        """Scene rectangle of the frame (border) of the page, or the whole page
+        when it has no frame. Year, centring... are relative to it."""
+        border_item = next((it for it in self.items() if str(it.data(0)) == "borderGroup"), None)
+        return border_item.sceneBoundingRect() if border_item is not None else self.sceneRect()
+
     def addImageAt(self, fileName, x, y):
         """Create and place an image at exact scene coordinates with Undo support."""
         if fileName:
@@ -159,6 +165,7 @@ class Page(QGraphicsScene):
             self.setSceneRect(0, 0, px_h, px_w)
 
         old_border = next((it for it in self.items() if it.data(0) == "borderGroup"), None)
+        old_center_x = old_border.sceneBoundingRect().center().x() if old_border else None
         if old_border:
             self.removeItem(old_border)
 
@@ -178,6 +185,15 @@ class Page(QGraphicsScene):
             border_h = (w_mm - 33.0) / (25.4 / 96.0)
             margin_l = ((px_h - border_w) / 2.0)
             self.addBorder(border_w, border_h, margin_l, 0, margin_px, 0, border_style)
+
+        # The year is centred on the frame: it moves with it (binding margin on the
+        # other side, other paper format...). An offset given by hand is kept.
+        if old_center_x is not None:
+            dx = self.frameRect().center().x() - old_center_x
+            if dx:
+                for it in self.items():
+                    if it.parentItem() is None and it.data(0) == "labelYear":
+                        it.moveBy(dx, 0)
 
         self.update()
 
@@ -311,6 +327,7 @@ class Page(QGraphicsScene):
         )
 
         self.addItemWithUndo(textLabel, _("Add Text"))
+        return textLabel
 
     def addRichText(self, html_content="", x=50, y=50, label_type="richTextLabel"):
         """Add a rich-text block supporting HTML content."""
@@ -645,22 +662,16 @@ class Page(QGraphicsScene):
             self.addYear(text, font, align)
 
     def addYear(self, year, font, align):
-        """Position year header label at top center inside/above the border frame."""
-        textLabel = QGraphicsTextItem(year)
-        textLabel.setFont(font)
-        textWidth = textLabel.boundingRect().size().width()
-
+        """Year at the top of the page, centred on the frame (border)."""
+        # spaces / line breaks typed after the year would push it to one side
+        year = year.strip()
         border_item = next((it for it in self.items() if it.data(0) == "borderGroup"), None)
-        if border_item:
-            border_rect = border_item.sceneBoundingRect()
-            x_pos = border_rect.left() + (border_rect.width() - textWidth) / 2.0
-            y_pos = border_rect.top() + 10.0
-        else:
-            px_w = self.sceneRect().width()
-            x_pos = (px_w - textWidth) / 2.0
-            y_pos = 80.0
-
-        self.addTextLabel(year, x_pos, y_pos, font, align, "labelYear")
+        frame = self.frameRect()
+        y_pos = frame.top() + 10.0 if border_item is not None else 80.0
+        label = self.addTextLabel(year, frame.left(), y_pos, font,
+                                  Qt.AlignmentFlag.AlignCenter, "labelYear")
+        # centre the label as it is really shown (its real width with its font)
+        label.moveBy(frame.center().x() - label.sceneBoundingRect().center().x(), 0)
     @undoable_move("Align Top")
     def alignTop(self):
         topY = 0.0
@@ -780,12 +791,7 @@ class Page(QGraphicsScene):
         if not selected_items:
             return
 
-        border_item = next((it for it in self.items() if str(it.data(0)) == "borderGroup"), None)
-        if border_item:
-            b_rect = border_item.sceneBoundingRect()
-            center_x = b_rect.left() + b_rect.width() / 2.0
-        else:
-            center_x = self.sceneRect().width() / 2.0
+        center_x = self.frameRect().center().x()
 
         for it in selected_items:
             rect = it.sceneBoundingRect()
@@ -795,12 +801,13 @@ class Page(QGraphicsScene):
 
     @undoable_move("Center Vertically")
     def centerVertically(self):
-        if self.countSelectedItems() > 0:
-            for it in self.items():
-                if it.isSelected() and it.parentItem() is None:
-                    centerPage = self.sceneRect().height() / 2
-                    centerItem = it.boundingRect().height() / 2
-                    it.setPos(it.x(), centerPage - centerItem)
+        """Center each selected item vertically inside the frame of the page
+        (formerly on the whole sheet, which is not the same with margins)."""
+        center_y = self.frameRect().center().y()
+        for it in self.selectedItems():
+            if it.parentItem() is None:
+                rect = it.sceneBoundingRect()
+                it.moveBy(0, center_y - rect.center().y())
 
     def countSelectedItems(self):
         selected = 0

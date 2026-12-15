@@ -8,7 +8,7 @@ for the StampDatabase application.
 import configparser
 from pathlib import Path
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QFormLayout, QComboBox, QDialogButtonBox
+    QDialog, QVBoxLayout, QFormLayout, QComboBox, QDialogButtonBox, QLineEdit
 )
 
 from SDAppPaths import read_config_into
@@ -125,6 +125,12 @@ class ConfigDialog(QDialog):
         form.addRow(_("Language:"), self.combo_lang)
         form.addRow(_("Database Type:"), self.combo_db_type)
 
+        # Web site of the database packages (File > Database Packages)
+        self.edit_packages_url = QLineEdit(self.config_manager.get_setting("packages_url", ""))
+        self.edit_packages_url.setPlaceholderText("https://www.example.com/stampoffice/packages/")
+        self.edit_packages_url.setMinimumWidth(320)
+        form.addRow(_("Packages web site:"), self.edit_packages_url)
+
         layout.addLayout(form)
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
@@ -143,7 +149,8 @@ class ConfigDialog(QDialog):
         """Retourne les valeurs sélectionnées dans la boîte de dialogue."""
         return {
             "language": self.combo_lang.currentData(),
-            "db_type": self.combo_db_type.currentData()
+            "db_type": self.combo_db_type.currentData(),
+            "packages_url": self.edit_packages_url.text().strip()
         }
 
 def open_config(main_window):
@@ -166,6 +173,7 @@ def open_config(main_window):
             db_type=selected_db_type,
             last_country=main_window.current_country or ""
         )
+        main_window.config_manager.save_setting(packages_url=new_settings["packages_url"])
 
         # New language: applied at once, no restart needed
         import SDAppLanguage

@@ -435,8 +435,9 @@ class MainWindow(QMainWindow):
         self.act_export_csv = self._action(_("Export to CSV..."), "csv_export", self.export_csv)
         self.act_export_xlsx = self._action(_("Export to Excel (.xlsx)..."), "xlsx_export", self.export_xlsx)
         self.act_db_info = self._action(_("Database Information..."), "db_info", self.open_db_info)
+        self.act_packages = self._action(_("Database Packages..."), "import", self.open_packages)
         self.act_exit_app = self._action(_("&Quit"), "quit", self.close, "Ctrl+Q")
-        for act in (self.act_create_db, self.act_save_db, None,
+        for act in (self.act_create_db, self.act_save_db, None, self.act_packages, None,
                     self.act_import_csv, self.act_import_xlsx, self.act_convert_access, self.act_convert_format, None,
                     self.act_export_csv, self.act_export_xlsx, None, self.act_db_info, None, self.act_exit_app):
             file_menu.addSeparator() if act is None else file_menu.addAction(act)
@@ -479,6 +480,9 @@ class MainWindow(QMainWindow):
         tools_menu.addSeparator()
         tools_menu.addAction(self.act_translate_db)
         tools_menu.addAction(self.act_sync_translation)
+        tools_menu.addSeparator()
+        self.act_create_package = self._action(_("Create a Package..."), "export", self.create_package)
+        tools_menu.addAction(self.act_create_package)
 
         # Configuration
         config_menu = menubar.addMenu(_("&Configuration"))
@@ -1530,6 +1534,43 @@ class MainWindow(QMainWindow):
     def translate_database(self):
         """Tools > Translate the Current Database: glossary + DeepL, into '<database>_<language>'."""
         TranslateDatabase.translate_current_database(self)
+
+    # ------------------------------------------------------------------ packages
+    def open_packages(self):
+        """File > Database Packages: download and install databases and photos."""
+        from PackagesDialog import PackagesDialog
+        PackagesDialog(self).exec()
+
+    def create_package(self):
+        """Tools > Create a Package: zip + index.json for the web site."""
+        from CreatePackageDialog import CreatePackageDialog
+        CreatePackageDialog(self).exec()
+
+    def release_database_for_package(self, country) -> bool:
+        """A package is about to replace the database of 'country': if it is the one
+        open here, its changes are saved first (or the user cancels), then it is
+        closed (Windows cannot replace an open file). Reopened by packages_installed."""
+        if (self.db_adapter is None or self.current_db_type != "sqlite"
+                or (self.current_country or "").lower() != country.lower()):
+            return True
+        if not self._check_unsaved_changes():
+            return False
+        self.db_adapter.close()
+        self.db_adapter = None
+        self.undo_stack.clear()
+        self._closed_for_package = True
+        return True
+
+    def packages_installed(self, countries):
+        """After installing packages: new countries in the list; the database closed
+        for a replacement is opened again (with its new name, France for france)."""
+        if getattr(self, "_closed_for_package", False):
+            self._closed_for_package = False
+            current = (self.current_country or "").lower()
+            select = next((c for c in countries if c.lower() == current), self.current_country)
+            self._load_country_list(select=select)
+        else:
+            self.refresh_country_list()
 
     def refresh_country_list(self):
         """New database file (translation...): the list is filled again, the open database stays."""
